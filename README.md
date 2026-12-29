@@ -170,6 +170,27 @@ inside the extension (`demo/report*.html`), so the demo works in an empty
 workspace. Timed reports count to an absolute deadline fixed at creation —
 hidden tabs that load late still show true remaining time.
 
+## Security notes
+
+The trust boundary is the workspace itself: anything that can write the
+signal file could already write workspace files. Within that boundary, the
+built-in server is deliberately narrow:
+
+- Binds **loopback only** (`127.0.0.1`), **GET/HEAD only**, ephemeral port.
+- Serves only workspace-relative paths (traversal rejected) **and** only
+  preview extensions (`.html`, `.css`, `.js`, `.svg`, images, `.md`, …);
+  anything else is a 403, never its bytes.
+- Sends `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+- Local workspaces get **canonical containment**: the realpath of the
+  resolved file must still be inside the workspace, so a symlink cannot
+  smuggle outside files to the loopback server.
+- *Residual risk, stated honestly:* in remote workspaces the VS Code API
+  exposes no canonicalization, so containment there is string-level plus
+  the extension allowlist. A malicious symlink inside a remote workspace
+  could thus be served to loopback readers. If that matters for your
+  threat model, keep untrusted symlinks out of the workspace — the same
+  advice as for any file server rooted in a workspace.
+
 ## Troubleshooting
 
 - **Nothing opens.** Confirm the extension is enabled and the window was

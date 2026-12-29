@@ -14,6 +14,7 @@
 'use strict';
 
 const http = require('http');
+const path = require('path');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -49,6 +50,24 @@ function safeRelativePath(urlPath) {
   return segments.join('/');
 }
 
+// Only preview-appropriate extensions are served at all. Anything else
+// (binaries, extensionless files, dotfiles) is refused — a path signal
+// naming it gets a 403, never its bytes.
+function isServablePath(relPath) {
+  const dot = relPath.lastIndexOf('.');
+  if (dot < 0) return false;
+  return Object.prototype.hasOwnProperty.call(MIME, relPath.slice(dot).toLowerCase());
+}
+
+// String-level containment, used where a real filesystem path is available
+// (local workspaces). Remote workspaces cannot be canonicalized through
+// the VS Code API — see the security note in README.md.
+function isInsideDir(root, candidate) {
+  const resolvedRoot = path.resolve(root);
+  const resolvedCandidate = path.resolve(candidate);
+  return resolvedCandidate === resolvedRoot || resolvedCandidate.startsWith(resolvedRoot + path.sep);
+}
+
 function contentTypeFor(relPath) {
   const dot = relPath.lastIndexOf('.');
   const ext = dot >= 0 ? relPath.slice(dot).toLowerCase() : '';
@@ -63,7 +82,7 @@ function createPreviewServer(readWorkspaceFile) {
       return;
     }
     const relPath = safeRelativePath(new URL(req.url, 'http://127.0.0.1').pathname);
-    if (!relPath) {
+    if (!relPath || !isServablePath(relPath)) {
       res.writeHead(403).end('forbidden');
       return;
     }
@@ -81,6 +100,7 @@ function createPreviewServer(readWorkspaceFile) {
       'Content-Type': contentTypeFor(relPath),
       'Content-Length': body.length,
       'Cache-Control': 'no-store', // re-rendered digests must never serve stale
+      'X-Content-Type-Options': 'nosniff',
     });
     res.end(req.method === 'HEAD' ? undefined : body);
   });
@@ -138,4 +158,4 @@ async function startPreviewServer(readWorkspaceFile, options = {}) {
   throw new Error(`simple-browser-push: no usable port after ${maxAttempts} tries (all user-forbidden)`);
 }
 
-module.exports = { createPreviewServer, startPreviewServer, safeRelativePath, contentTypeFor, parseForbiddenPorts, isForbidden };
+module.exports = { createPreviewServer, startPreviewServer, safeRelativePath, contentTypeFor, isServablePath, isInsideDir, parseForbiddenPorts, isForbidden };

@@ -367,3 +367,20 @@ test('clearSignal deletes the waiting signal file', async () => {
   assert.equal(result.cleared, true);
   assert.ok(deleted.fsPath.endsWith('preview-push.json'));
 });
+
+test('a failed server start does not poison later pushes (retry with fresh settings)', async () => {
+  let attempts = 0;
+  const vscode = fakeVscode('{"path":"digest.html","ts":1}');
+  const bridge = createBridge(vscode, {
+    startServer: async () => {
+      attempts++;
+      if (attempts === 1) throw new Error('all ports forbidden');
+      return { baseUrl: 'http://127.0.0.1:54321' };
+    },
+    nextNonce: () => 'n',
+  });
+  await assert.rejects(bridge.showFromSignalFile(SIGNAL, 'first'));
+  const second = await bridge.showFromSignalFile(SIGNAL, 'retry');
+  assert.equal(second.shown, true, 'retry after fixing forbiddenPorts succeeds without reload');
+  assert.equal(attempts, 2);
+});

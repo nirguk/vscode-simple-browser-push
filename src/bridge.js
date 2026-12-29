@@ -9,9 +9,10 @@
 'use strict';
 
 const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const { parseSignal } = require('./signal');
-const { startPreviewServer } = require('./server');
+const { startPreviewServer, isInsideDir } = require('./server');
 const { buildTutorialHtml, buildExampleReportHtml, buildTimedReportHtml, TIMED_REPORTS, TUTORIAL_PATH, REPORT_PATH } = require('./demo');
 const { createPanelManager } = require('./panels');
 const { readSettings } = require('./config');
@@ -54,6 +55,25 @@ function createBridge(vscode, deps = {}) {
             if (timed) return Buffer.from(buildTimedReportHtml(timed));
             if (relPath === TUTORIAL_PATH) return Buffer.from(buildTutorialHtml(nextNonce()));
             try {
+              const root = folders[0].uri.fsPath;
+              if (root && fs.existsSync(root)) {
+                // Local workspace: canonical containment with realpath, so a
+                // symlink inside the workspace cannot smuggle outside files
+                // to the loopback server.
+                const realRoot = fs.realpathSync(root);
+                let realCandidate;
+                try {
+                  realCandidate = fs.realpathSync(path.resolve(realRoot, relPath));
+                } catch (_) {
+                  return null;
+                }
+                if (!isInsideDir(realRoot, realCandidate)) return null;
+                return fs.readFileSync(realCandidate);
+              }
+              // Remote workspace: fsPath is not a local path and the VS Code
+              // API exposes no canonicalization — string checks (server.js)
+              // plus the extension allowlist are the controls. Documented
+              // residual risk in README.md (Security notes).
               const uri = vscode.Uri.joinPath(folders[0].uri, ...relPath.split('/'));
               return Buffer.from(await vscode.workspace.fs.readFile(uri));
             } catch (_) {
@@ -64,7 +84,13 @@ function createBridge(vscode, deps = {}) {
             forbiddenPorts: readSettings(vscode).forbiddenPorts,
           });
         });
-      serverBaseUrl = start().then(({ baseUrl }) => baseUrl);
+      const started = start()
+        .then(({ baseUrl }) => baseUrl)
+        .catch((err) => {
+          if (serverBaseUrl === started) serverBaseUrl = null;
+          throw err;
+        });
+      serverBaseUrl = started;
     }
     return serverBaseUrl;
   }
@@ -140,16 +166,25 @@ function createBridge(vscode, deps = {}) {
     if (signal.key === lastShownKey) {
       return { shown: false, reason: 'duplicate' };
     }
+    // Reserve the key in memory (concurrent polls dedupe), but only persist
+    // it after a successful show — a failed show must not consume the signal.
     lastShownKey = signal.key;
+    let result;
+    try {
+      result = await showTarget(
+        signal.path ? { path: signal.path } : { url: signal.url },
+        signal.title,
+        reason,
+        { forceMode: signal.openMode }
+      );
+    } catch (err) {
+      if (lastShownKey === signal.key) lastShownKey = '';
+      throw err;
+    }
     try {
       if (deps.stateStore) deps.stateStore.set('lastShownSignalKey', signal.key);
     } catch (_) { /* in-memory dedupe still applies */ }
-    return showTarget(
-      signal.path ? { path: signal.path } : { url: signal.url },
-      signal.title,
-      reason,
-      { forceMode: signal.openMode }
-    );
+    return result;
   }
 
   function schedule(signalPath, reason) {

@@ -62,3 +62,35 @@ test('startPreviewServer refuses when every port is forbidden', async () => {
     /no usable port/
   );
 });
+
+const { isServablePath, isInsideDir } = require('../src/server');
+
+test('only preview extensions are served; anything else is 403', async () => {
+  const files = { 'ok.html': Buffer.from('<b>x</b>'), 'secret.bin': Buffer.from('no'), LICENSE: Buffer.from('no') };
+  const { server, baseUrl } = await startPreviewServer(async (rel) => files[rel] ?? null);
+  try {
+    assert.equal((await fetch(`${baseUrl}/ok.html`)).status, 200);
+    assert.equal((await fetch(`${baseUrl}/secret.bin`)).status, 403);
+    assert.equal((await fetch(`${baseUrl}/LICENSE`)).status, 403);
+  } finally {
+    server.close();
+  }
+  assert.equal(isServablePath('a/b.svg'), true);
+  assert.equal(isServablePath('a/b.exe'), false);
+  assert.equal(isServablePath('noext'), false);
+});
+
+test('responses carry nosniff', async () => {
+  await withServer(async (base) => {
+    const res = await fetch(`${base}/sweep/digest/2026-12-29.html`);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  });
+});
+
+test('isInsideDir resolves .. and rejects escapes', () => {
+  const path = require('path');
+  assert.equal(isInsideDir('/ws', '/ws/a/b.html'), true);
+  assert.equal(isInsideDir('/ws', '/ws'), true);
+  assert.equal(isInsideDir('/ws', path.resolve('/ws', '../etc/passwd')), false);
+  assert.equal(isInsideDir('/ws', '/ws2/evil.html'), false, 'prefix sibling is not inside');
+});

@@ -1,15 +1,14 @@
+# Packaging hygiene. Source ships unbundled (zero dependencies); new
+# src/*.js files are included automatically — do not reintroduce an
+# src/** allow-list, which silently omits any module you forget to negate.
 .vscode/**
 .vscode-test/**
 test/**
-src/**
-!src/bridge.js
-!src/config.js
-!src/panels.js
-!src/extension.js
-!src/signal.js
-!src/server.js
-!src/demo.js
-!src/panelHtml.js
+node_modules/**
+coverage/**
+.nyc_output/**
+*.vsix
+*.log
+.DS_Store
 .gitignore
 CHANGELOG.md
-node_modules/**
