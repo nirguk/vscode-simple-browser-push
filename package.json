@@ -1,0 +1,60 @@
+{
+  "name": "simple-browser-push",
+  "displayName": "Simple Browser Push",
+  "description": "Zero-touch preview: an agent or script writes a signal file, and the URL opens in VS Code's built-in Simple Browser. No clicks.",
+  "version": "0.1.0",
+  "publisher": "nirguk",
+  "author": {
+    "name": "nirguk",
+    "url": "https://github.com/nirguk"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/nirguk/vscode-simple-browser-push#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nirguk/vscode-simple-browser-push.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nirguk/vscode-simple-browser-push/issues"
+  },
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./src/extension.js",
+  "scripts": {
+    "test": "node --test",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.0.0"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "simpleBrowserPush.showLast",
+        "title": "Simple Browser Push: Show Last Pushed Preview"
+      }
+    ],
+    "configuration": {
+      "title": "Simple Browser Push",
+      "properties": {
+        "simpleBrowserPush.signalPath": {
+          "type": "string",
+          "default": ".vscode/preview-push.json",
+          "description": "Workspace-relative path of the signal file agents write to request a preview. Gitignore this file in your repo."
+        }
+      }
+    }
+  }
+}

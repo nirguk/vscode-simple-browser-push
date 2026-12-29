@@ -1,0 +1,9 @@
+.vscode/**
+.vscode-test/**
+test/**
+src/**
+!src/extension.js
+!src/signal.js
+.gitignore
+CHANGELOG.md
+node_modules/**

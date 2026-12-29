@@ -1,0 +1,44 @@
+// Pure signal logic for Simple Browser Push — no VS Code APIs here, so this
+// file is unit-testable with plain `node --test`.
+//
+// A signal is a small JSON file an agent (or any script) writes into the
+// workspace, e.g. .vscode/preview-push.json:
+//
+//   { "url": "http://localhost:8317/2026-12-29.html",
+//     "title": "2026-12-29",          // optional, shown in a toast
+//     "ts": 1798541571 }              // optional, dedupe key with the url
+//
+// parseSignal returns null for anything unusable (half-written file,
+// missing/non-http(s) URL) so the caller can simply ignore that write —
+// the next write will be parsed afresh.
+
+'use strict';
+
+function parseSignal(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (_) {
+    return null;
+  }
+  if (!data || typeof data.url !== 'string') {
+    return null;
+  }
+  let parsed;
+  try {
+    parsed = new URL(data.url);
+  } catch (_) {
+    return null;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null;
+  }
+  return {
+    url: data.url,
+    title: typeof data.title === 'string' && data.title ? data.title : parsed.pathname,
+    // Dedupe identity: the same write must not re-open the browser tab.
+    key: `${data.ts ?? ''}|${data.url}`,
+  };
+}
+
+module.exports = { parseSignal };
