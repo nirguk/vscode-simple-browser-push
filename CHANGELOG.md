@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.2
+
+- Branding: hand-authored SVG reproduction of the robot/eye artwork
+  (`assets/zero-touch.svg`, ~2 KB source) replaces the downscaled raster
+  as the master; the shipped 512 px PNG is rendered from it.
+
+
 ## 0.7.1
 
 - Branding: robot/eye artwork brought down to a practical 512 px web size

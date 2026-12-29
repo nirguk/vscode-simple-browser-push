@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Zero Touch: a robot signalling an eye">
+  <!-- Wordmark -->
+  <text x="34" y="122" font-family="Arial Black, Arial, sans-serif" font-size="76" font-weight="900" fill="#f75c03">ZERO</text>
+  <text x="34" y="208" font-family="Arial Black, Arial, sans-serif" font-size="76" font-weight="900" fill="#1b9cd4">TOUCH</text>
+
+  <!-- Arrow (under the eye, over the robot's shoulder line) -->
+  <path d="M252 408 C330 378 366 296 368 212" fill="none" stroke="#f75c03" stroke-width="44" stroke-linecap="round"/>
+  <polygon points="372,152 308,228 436,228" fill="#f75c03"/>
+
+  <!-- Eye -->
+  <g>
+    <path d="M278 118 C326 44 432 44 482 118 C432 192 326 192 278 118 Z" fill="none" stroke="#1b9cd4" stroke-width="17" stroke-linejoin="round"/>
+    <path d="M308 106 C346 66 414 64 448 104 C404 78 348 80 308 106 Z" fill="#131d33"/>
+    <circle cx="380" cy="118" r="31" fill="#1b9cd4" stroke="#131d33" stroke-width="10"/>
+    <circle cx="373" cy="111" r="11" fill="#131d33"/>
+    <path d="M362 98 a22 22 0 0 1 26 10" fill="none" stroke="#131d33" stroke-width="7" stroke-linecap="round"/>
+  </g>
+
+  <!-- Robot -->
+  <g stroke="#131d33" stroke-width="10">
+    <!-- ears -->
+    <rect x="26" y="352" width="34" height="62" rx="14" fill="#1b9cd4"/>
+    <rect x="238" y="352" width="34" height="62" rx="14" fill="#1b9cd4"/>
+    <!-- antenna -->
+    <line x1="149" y1="306" x2="149" y2="272" stroke-width="10"/>
+    <circle cx="149" cy="258" r="22" fill="#1b9cd4"/>
+    <circle cx="149" cy="258" r="9" fill="#38b6e8" stroke="none"/>
+    <!-- head -->
+    <rect x="52" y="304" width="194" height="148" rx="30" fill="#1b9cd4"/>
+    <path d="M124 306 a25 18 0 0 1 50 0 Z" fill="#38b6e8"/>
+    <!-- eyes -->
+    <circle cx="104" cy="376" r="24" fill="#131d33" stroke="none"/>
+    <circle cx="194" cy="376" r="24" fill="#131d33" stroke="none"/>
+    <circle cx="108" cy="380" r="10" fill="#ffffff" stroke="none"/>
+    <circle cx="198" cy="380" r="10" fill="#ffffff" stroke="none"/>
+    <!-- mouth -->
+    <rect x="117" y="416" width="64" height="13" rx="6.5" fill="#131d33" stroke="none"/>
+  </g>
+</svg>
