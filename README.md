@@ -1,9 +1,9 @@
 # Simple Browser Push for VS Code
 
 **Zero-touch preview for agent-written output.** Your coding agent or script
-writes one tiny JSON file into the workspace; this extension polls for it
-and opens the URL in VS Code's built-in Simple Browser — formatted output on
-screen, no clicks, no focus juggling, no server of its own.
+writes one tiny JSON file into the workspace; this extension polls for it,
+serves the named page itself, and opens it in a panel it owns — formatted
+output on screen, no clicks, no port forwarding, no server of yours.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -16,12 +16,12 @@ the `code` CLI only exists inside integrated terminals. Existing preview
 extensions (Live Preview, pattern-based Simple Browser helpers) all start
 from a user gesture on an already-open file.
 
-This extension is the missing trigger, in ~150 lines:
+This extension is the missing trigger:
 
 ```
 agent renders output ──► writes .vscode/preview-push.json ──► extension polls it (1.5s)
                                                                 │
-                                        simpleBrowser.show(url) ▼
+                                        our tracked panel ▼
                                           formatted page in your editor
 ```
 
@@ -77,6 +77,8 @@ printf '{"path":"build/report.html","ts":%s}\n' "$(date +%s)" \
 | Setting                          | Default                    | Meaning                       |
 |----------------------------------|----------------------------|-------------------------------|
 | `simpleBrowserPush.signalPath`   | `.vscode/preview-push.json`| Workspace-relative signal file|
+| `simpleBrowserPush.openMode`     | `"replace"`                | `replace`: reuse our most recent panel. `new`: a fresh panel per push |
+| `simpleBrowserPush.bringToFront` | `true`                     | Bring the pushed panel to front/focus it; `false` opens quietly beside your work |
 | `simpleBrowserPush.forbiddenPorts` | `[]`                       | Ports/ranges (e.g. `[5432, "8000-8010"]`) the server must never take, even if free |
 
 Command: **Simple Browser Push: Show Last Pushed Preview** re-opens the most
@@ -128,23 +130,36 @@ Fine print, all of it deliberate:
   programs from taking ports, and the OS already prevents it taking any
   port in active use.
 
+## Demo / tutorial
+
+New here? Run **“Simple Browser Push: Show Demo / Tutorial”** from the
+Command Palette. It opens a presentational tutorial panel whose buttons
+perform real pushes — including writing an actual signal file and letting
+the poller discover it — alongside the signal schema, settings, use cases,
+and the safety model. No workspace preparation needed: the example report
+ships inside the extension.
+
 ## Development
 
 No build step, no dependencies — plain JavaScript (`src/extension.js` is a
 thin, dependency-injected VS Code adapter; `src/signal.js` and
 `src/server.js` are pure/host-agnostic logic).
-Runs as a UI extension, so Simple Browser (a UI-side built-in) is always
-available to it.
+Runs as a UI extension. Panels are our own (view type
+`simpleBrowserPush.view`, tracked by object identity): we navigate or close
+only panels we created — never the built-in Simple Browser tab you opened
+yourself, never another extension's panels. (0.1–0.2 delegated to Simple
+Browser's shared singleton; 0.3.0 owns its panels precisely so identification
+is structural, not guessed.)
 
 ```bash
 npm test          # node --test: signal parsing + fake-vscode end-to-end logic (incl. polling)
 npm run package   # vsce package → .vsix
 ```
 
-Tests prove the logic: signal → exactly one `simpleBrowser.show` call,
-duplicates and garbage ignored, write bursts debounced. The final step —
-the built-in Simple Browser rendering the page — is VS Code's own command
-(verified in `microsoft/vscode`), exercised for real on first install.
+Tests prove the logic: signal → exactly one tracked panel shown (replace
+reuses + reveals it; new adds another), duplicates and garbage ignored,
+write bursts debounced, disposed panels forgotten, tutorial buttons wired.
+The webview rendering itself is exercised for real on first install.
 
 ### Publishing (maintainers)
 

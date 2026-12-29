@@ -1,0 +1,145 @@
+// Built-in demo / tutorial pages. Pure string builders, no VS Code APIs.
+//
+// The tutorial is shown in one of our tracked panels as direct HTML (not
+// framed): its buttons post messages to the extension host, which performs
+// real pushes — including writing a genuine signal file and letting the
+// poller discover it. A new user learns the mechanism by watching it work.
+//
+// The example report is a bundled virtual file served by the preview
+// server at demo/report.html, so `path` signals have something to show
+// even in an empty workspace.
+
+'use strict';
+
+const TUTORIAL_PATH = 'demo/tutorial.html';
+const REPORT_PATH = 'demo/report.html';
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('"', '&quot;');
+}
+
+function buildTutorialHtml(nonce) {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'">
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #101623; color: #eef2f8; padding: 34px 30px 48px; }
+  h1 { font-size: 34px; margin: 6px 0 6px; }
+  h2 { font-size: 20px; margin: 34px 0 10px; color: #ffd479; }
+  p, li { font-size: 16px; line-height: 1.55; color: #c3d2e8; max-width: 760px; }
+  code { background: #1c2942; color: #ffd479; padding: 2px 7px; border-radius: 6px; font-size: 14px; }
+  pre { background: #0a0f1c; border: 1px solid #26355a; border-radius: 10px; padding: 16px; overflow-x: auto; color: #a8e6b0; font-size: 14px; max-width: 760px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+  button { background: #2456c8; color: #fff; border: 1px solid #4a7ef0; border-radius: 8px; padding: 10px 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  button:hover { background: #2f66e8; }
+  button.ghost { background: #1c2942; border-color: #405a8f; }
+  .card { background: #16223c; border: 1px solid #26355a; border-radius: 12px; padding: 16px 20px; margin: 12px 0; max-width: 760px; }
+  .card b { color: #fff; }
+  .small { font-size: 14px; color: #8fa6c9; }
+</style>
+</head>
+<body>
+<svg width="100%" height="64" viewBox="0 0 720 64" role="img" aria-label="Signal to panel diagram">
+  <rect x="2" y="10" width="170" height="44" rx="10" fill="#1c2942"/><text x="87" y="38" text-anchor="middle" font-size="15" fill="#ffd479" font-family="system-ui">agent writes JSON</text>
+  <path d="M180 32 L250 32" stroke="#4a7ef0" stroke-width="3"/><path d="M242 24 L258 32 L242 40" stroke="#4a7ef0" stroke-width="3" fill="none"/>
+  <rect x="262" y="10" width="170" height="44" rx="10" fill="#2456c8"/><text x="347" y="38" text-anchor="middle" font-size="15" fill="#fff" font-family="system-ui">extension polls + serves</text>
+  <path d="M440 32 L510 32" stroke="#4a7ef0" stroke-width="3"/><path d="M502 24 L518 32 L502 40" stroke="#4a7ef0" stroke-width="3" fill="none"/>
+  <rect x="522" y="10" width="196" height="44" rx="10" fill="#14532d"/><text x="620" y="38" text-anchor="middle" font-size="15" fill="#bbf7d0" font-family="system-ui">page opens — zero touch</text>
+</svg>
+
+<h1>Simple Browser Push — demo &amp; tutorial</h1>
+<p>An agent that runs <em>outside</em> VS Code (over ssh, in a container, as a script) cannot
+ask VS Code to show anything: commands are not terminal-addressable and the <code>code</code> CLI
+only exists in integrated terminals. This extension closes that gap with one tiny file.</p>
+
+<h2>Try it right now</h2>
+<div class="row">
+  <button data-act="write-signal">1 · Write a real signal file (watch the poller)</button>
+  <button data-act="demo-report" class="ghost">2 · Push the example report directly</button>
+  <button data-act="demo-new" class="ghost">3 · Same, but force a new panel</button>
+  <button data-act="open-settings" class="ghost">Open settings</button>
+</div>
+<p class="small">Button 1 writes <code>.vscode/preview-push.json</code> into this workspace and then does nothing:
+within ~1.5 s the poller finds it and the example report opens in a panel owned by this
+extension. Buttons 2–3 call the same display path directly. Watch the status bar —
+the eye-icon item shows the ephemeral port chosen for serving.</p>
+
+<h2>The whole mechanism</h2>
+<p>The agent writes one JSON signal. Preferred form names a workspace file; the extension
+serves it on its own loopback port, so there is <b>no container server and no port forwarding</b>:</p>
+<pre>{ "path": "build/report.html", "title": "Build report", "ts": 1798541571 }</pre>
+<p>Legacy form opens a URL as-is (useful for an already-running dev server):</p>
+<pre>{ "url": "http://localhost:3000/preview", "ts": 1798541571 }</pre>
+<p>Duplicate signals (same <code>ts</code> + target) are ignored; malformed or half-written
+files are ignored and the next good write wins.</p>
+
+<h2>Use cases</h2>
+<div class="card"><b>Daily digest / sweep result</b> — an overnight agent renders HTML, drops a path
+signal, and the morning digest is simply <em>there</em> when you open VS Code.</div>
+<div class="card"><b>Test &amp; build reports</b> — CI-style HTML reports, coverage, linters: render, signal, inspect.</div>
+<div class="card"><b>Generated charts &amp; snapshots</b> — data scripts emit SVG/HTML pages; the agent pushes each one as it is made.</div>
+<div class="card"><b>Docs &amp; prototypes</b> — demos like this tutorial panel: presentational pages delivered by tooling, no server wrangling.</div>
+
+<h2>Settings worth knowing</h2>
+<ul>
+  <li><code>simpleBrowserPush.openMode</code> — <code>replace</code> (reuse our most recent panel, bring it to front) or <code>new</code> (a panel per push).</li>
+  <li><code>simpleBrowserPush.bringToFront</code> — whether a push steals focus or opens quietly beside your code.</li>
+  <li><code>simpleBrowserPush.forbiddenPorts</code> — ports/ranges the built-in server must never take, e.g. <code>[5432, "8000-8010"]</code>.</li>
+  <li><code>simpleBrowserPush.signalPath</code> — relocate the signal file per project.</li>
+</ul>
+
+<h2>Safety, in one paragraph</h2>
+<p>Panels carry our own view type and are tracked by identity: the extension only ever navigates
+or closes panels <b>it</b> created — never the built-in Simple Browser tab you opened yourself, never
+another extension's panels. The file server binds loopback only, serves only workspace-relative
+paths, and sends <code>no-store</code> so re-rendered pages never serve stale. The signal file itself
+is the trust boundary: anything that can write your workspace can ask for a preview — gitignore it.</p>
+
+<p class="small">Author: nirguk · MIT licence · click <b>External</b> on any panel to view it in your real browser.</p>
+
+<script nonce="${nonce}">
+  const api = acquireVsCodeApi();
+  document.querySelectorAll('button[data-act]').forEach((b) =>
+    b.addEventListener('click', () => api.postMessage({ act: b.dataset.act }))
+  );
+</script>
+</body>
+</html>`;
+}
+
+function buildExampleReportHtml() {
+  const bars = [42, 63, 55, 78, 91, 84, 100];
+  const rects = bars.map((h, i) =>
+    `<rect x="${30 + i * 52}" y="${150 - h}" width="34" height="${h}" rx="5" fill="${i === bars.length - 1 ? '#4ade80' : '#5b8cff'}"><title>${h}%</title></rect>`
+  ).join('');
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Example report</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; padding: 40px; }
+  h1 { font-size: 32px; margin: 0 0 6px; } .sub { color: #94a3b8; margin-bottom: 28px; }
+  table { border-collapse: collapse; margin: 20px 0; } th, td { border: 1px solid #334155; padding: 9px 16px; text-align: left; }
+  th { background: #1e293b; } .ok { color: #4ade80; font-weight: 700; }
+  .note { background: #16223c; border: 1px solid #26355a; border-radius: 10px; padding: 14px 18px; max-width: 680px; color: #c3d2e8; }
+</style></head><body>
+<h1>Example report</h1>
+<div class="sub">Pushed by a signal: <code>demo/report.html</code> — this file ships inside the extension, so the demo works in any workspace.</div>
+<svg width="430" height="170" viewBox="0 0 430 170" role="img" aria-label="Bar chart of weekly coverage">
+  <line x1="20" y1="150" x2="410" y2="150" stroke="#475569" stroke-width="2"/>
+  ${rects}
+</svg>
+<table><tr><th>Check</th><th>Result</th></tr>
+<tr><td>Signal written by agent</td><td class="ok">✓</td></tr>
+<tr><td>Extension polled + served it</td><td class="ok">✓</td></tr>
+<tr><td>Opened zero-touch</td><td class="ok">✓</td></tr></table>
+<p class="note">This is the shape of a real push: your tooling renders HTML anywhere in the workspace,
+writes <code>{"path": "build/report.html"}</code>, and the page is simply there. Use the tutorial panel's
+buttons to push this report again — in replace mode, or forced into a new panel.</p>
+</body></html>`;
+}
+
+module.exports = { buildTutorialHtml, buildExampleReportHtml, TUTORIAL_PATH, REPORT_PATH, escapeHtml };

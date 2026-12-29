@@ -1,120 +1,224 @@
 'use strict';
 
-// End-to-end logic proof with a fake `vscode` module: a signal file write
-// must result in exactly one simpleBrowser.show call with the signal URL,
-// duplicates must be ignored, and garbage must be ignored.
+// End-to-end logic proof with a fake `vscode` module, panel edition:
+// a signal write opens exactly one of OUR tracked panels (viewType
+// simpleBrowserPush.view), `replace` reuses + reveals it, `new` adds
+// another, duplicates are ignored, and a disposed panel is forgotten so
+// the next replace creates fresh. Nothing here ever touches a panel we
+// did not create — the fake has no other panels to touch.
 //
-// What this does NOT prove: the real Simple Browser rendering inside a
-// live VS Code window. That last step is `vscode.commands.executeCommand`
-// on a built-in command (verified in microsoft/vscode's simple-browser
-// extension source); it is exercised for real the first time the packaged
-// .vsix is installed.
+// What this does NOT prove: real webview rendering in a live VS Code
+// window. That is exercised for real the first time the packaged .vsix
+// is installed and a push lands.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 const { createBridge } = require('../src/extension');
 
-function fakeVscode(signalText) {
-  const calls = [];
-  return {
-    calls,
+function fakePanel(viewType, title, options) {
+  const panel = {
+    viewType,
+    title,
+    options,
+    revealedWith: undefined,
+    disposed: false,
+    _disposeCb: null,
+    _msgCb: null,
+    webview: {
+      html: '',
+      onDidReceiveMessage(cb) { panel._msgCb = cb; },
+    },
+    onDidDispose(cb) { panel._disposeCb = cb; },
+    reveal(column, preserveFocus) { panel.revealedWith = [column, preserveFocus]; },
+    dispose() {
+      if (panel.disposed) return;
+      panel.disposed = true;
+      if (panel._disposeCb) panel._disposeCb();
+    },
+  };
+  return panel;
+}
+
+function fakeVscode(signalText, settings = {}) {
+  const panels = [];
+  const vscode = {
+    panels,
     workspace: {
       workspaceFolders: [{ uri: { fsPath: '/workspace' } }],
-      fs: {
-        readFile: async () => Buffer.from(signalText),
-      },
+      fs: { readFile: async () => Buffer.from(signalText) },
+      getConfiguration: () => ({
+        get: (key) => settings[key],
+      }),
     },
     Uri: {
       joinPath: (base, ...parts) => ({ fsPath: path.join(base.fsPath, ...parts) }),
+      parse: (s) => ({ toString: () => s }),
     },
-    commands: {
-      executeCommand: async (cmd, url) => { calls.push([cmd, url]); },
-    },
+    ViewColumn: { Active: 1 },
+    env: { openExternal: async () => true },
     window: {
+      createWebviewPanel: (viewType, title, options) => {
+        const panel = fakePanel(viewType, title, options);
+        panels.push(panel);
+        return panel;
+      },
       showInformationMessage: async () => {},
     },
+    commands: { executeCommand: async () => {} },
   };
+  return vscode;
 }
 
-test('a signal write opens Simple Browser exactly once', async () => {
-  const vscode = fakeVscode('{"url":"http://localhost:8317/2026-12-29.html","title":"day","ts":1}');
-  const bridge = createBridge(vscode);
+const SIGNAL = '.vscode/preview-push.json';
 
-  const first = await bridge.showFromSignalFile('.vscode/preview-push.json', 'test');
-  assert.deepEqual(first, { shown: true, url: 'http://localhost:8317/2026-12-29.html' });
-  assert.deepEqual(vscode.calls, [['simpleBrowser.show', 'http://localhost:8317/2026-12-29.html']]);
+test('a signal creates one of our panels, replace reuses and reveals it', async () => {
+  let text = '{"url":"http://localhost:8317/day.html","title":"day","ts":1}';
+  const vscode = fakeVscode(text);
+  vscode.workspace.fs.readFile = async () => Buffer.from(text);
+  const bridge = createBridge(vscode, { nextNonce: () => 'n' });
 
-  const dup = await bridge.showFromSignalFile('.vscode/preview-push.json', 'test-again');
-  assert.equal(dup.shown, false);
+  const first = await bridge.showFromSignalFile(SIGNAL, 'test');
+  assert.equal(first.shown, true);
+  assert.equal(vscode.panels.length, 1);
+  assert.equal(vscode.panels[0].viewType, 'simpleBrowserPush.view');
+  assert.match(vscode.panels[0].webview.html, /http:\/\/localhost:8317\/day\.html/);
+  assert.deepEqual(vscode.panels[0].revealedWith, [undefined, false], 'brought to front by default');
+
+  text = '{"url":"http://localhost:8317/day2.html","title":"day2","ts":2}';
+  await bridge.showFromSignalFile(SIGNAL, 'test2');
+  assert.equal(vscode.panels.length, 1, 'replace must not create a second panel');
+  assert.match(vscode.panels[0].webview.html, /day2\.html/, 'content replaced in our panel');
+});
+
+test('bringToFront=false reveals without stealing focus', async () => {
+  const vscode = fakeVscode('{"url":"http://x.test/a.html","ts":1}', { bringToFront: false });
+  const bridge = createBridge(vscode, { nextNonce: () => 'n' });
+  await bridge.showFromSignalFile(SIGNAL, 'test');
+  assert.deepEqual(vscode.panels[0].revealedWith, [undefined, true], 'preserveFocus=true');
+  assert.equal(vscode.panels[0].options.preserveFocus, true);
+});
+
+test('openMode=new accumulates panels; disposed panels are forgotten', async () => {
+  let text = '{"url":"http://x.test/1.html","ts":1}';
+  const vscode = fakeVscode(text, { openMode: 'new' });
+  vscode.workspace.fs.readFile = async () => Buffer.from(text);
+  const bridge = createBridge(vscode, { nextNonce: () => 'n' });
+
+  await bridge.showFromSignalFile(SIGNAL, 't1');
+  text = '{"url":"http://x.test/2.html","ts":2}';
+  await bridge.showFromSignalFile(SIGNAL, 't2');
+  assert.equal(vscode.panels.length, 2, 'each push its own panel');
+
+  vscode.panels[1].dispose(); // user closes the second one
+  assert.equal(bridge.panels.size, 1, 'disposed panel forgotten');
+});
+
+test('duplicate signals do not re-show; garbage is ignored', async () => {
+  let text = '{"url":"http://x.test/a.html","ts":1}';
+  const vscode = fakeVscode(text);
+  vscode.workspace.fs.readFile = async () => Buffer.from(text);
+  const bridge = createBridge(vscode, { nextNonce: () => 'n' });
+
+  await bridge.showFromSignalFile(SIGNAL, 't1');
+  const dup = await bridge.showFromSignalFile(SIGNAL, 't1-again');
   assert.equal(dup.reason, 'duplicate');
-  assert.equal(vscode.calls.length, 1, 'duplicate signal must not reopen');
-});
-
-test('a new ts re-opens, garbage is ignored', async () => {
-  let text = '{"url":"http://localhost:1/a.html","ts":1}';
-  const vscode = fakeVscode(text);
-  vscode.workspace.fs.readFile = async () => Buffer.from(text);
-  const bridge = createBridge(vscode);
-
-  await bridge.showFromSignalFile('.vscode/preview-push.json', 't1');
-  text = '{"url":"http://localhost:1/a.html","ts":2}';
-  const again = await bridge.showFromSignalFile('.vscode/preview-push.json', 't2');
-  assert.equal(again.shown, true);
-
   text = '{"url":';
-  const bad = await bridge.showFromSignalFile('.vscode/preview-push.json', 't3');
+  const bad = await bridge.showFromSignalFile(SIGNAL, 't2');
   assert.equal(bad.shown, false);
-  assert.equal(vscode.calls.length, 2, 'only the two valid, distinct signals opened');
-});
-
-test('schedule() debounces bursts of writes into one read', async () => {
-  const vscode = fakeVscode('{"url":"http://localhost:9/x.html","ts":7}');
-  let reads = 0;
-  vscode.workspace.fs.readFile = async () => { reads++; return Buffer.from('{"url":"http://localhost:9/x.html","ts":7}'); };
-  const bridge = createBridge(vscode);
-  bridge.schedule('.vscode/preview-push.json', 'burst');
-  bridge.schedule('.vscode/preview-push.json', 'burst');
-  bridge.schedule('.vscode/preview-push.json', 'burst');
-  await new Promise((r) => setTimeout(r, 300));
-  assert.equal(reads, 1);
-  assert.equal(vscode.calls.length, 1);
-});
-
-test('startPolling notices a newly written signal without any command', async () => {
-  let text = '{"url":"http://localhost:1/first.html","ts":1}';
-  const vscode = fakeVscode(text);
-  vscode.workspace.fs.readFile = async () => Buffer.from(text);
-  const bridge = createBridge(vscode);
-  const stop = bridge.startPolling('.vscode/preview-push.json', 20);
-  await new Promise((r) => setTimeout(r, 70)); // first signal picked up by poll
-  text = '{"url":"http://localhost:1/second.html","ts":2}';
-  await new Promise((r) => setTimeout(r, 70)); // agent writes again — no command run
-  stop();
-  assert.deepEqual(
-    vscode.calls.map((c) => c[1]),
-    ['http://localhost:1/first.html', 'http://localhost:1/second.html']
-  );
+  assert.equal(vscode.panels.length, 1);
 });
 
 test('a path signal is served by the extension server and opened', async () => {
   const vscode = fakeVscode('{"path":"sweep/digest/day.html","title":"day","ts":5}');
   const bridge = createBridge(vscode, {
     startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
   });
-  const shown = await bridge.showFromSignalFile('.vscode/preview-push.json', 'path-test');
-  assert.equal(shown.shown, true);
+  const shown = await bridge.showFromSignalFile(SIGNAL, 'path-test');
   assert.equal(shown.url, 'http://127.0.0.1:54321/sweep/digest/day.html');
-  assert.deepEqual(vscode.calls, [['simpleBrowser.show', 'http://127.0.0.1:54321/sweep/digest/day.html']]);
+  assert.match(vscode.panels[0].webview.html, /127\.0\.0\.1:54321\/sweep\/digest\/day\.html/);
 });
 
-test('onShow hook reports the served URL (status-bar affordance)', async () => {
-  const seen = [];
-  const vscode = fakeVscode('{"path":"a/b.html","ts":3}');
+test('restored panels are adopted only via our serializer entry point', async () => {
+  const vscode = fakeVscode('{"url":"http://x.test/a.html","ts":1}');
+  const bridge = createBridge(vscode, { nextNonce: () => 'n' });
+  const restored = fakePanel('simpleBrowserPush.view', 'Preview', {});
+  bridge.adoptRestoredPanel(restored, { url: 'http://127.0.0.1:1/old.html', title: 'old' });
+  assert.equal(bridge.panels.has(restored), true);
+  assert.match(restored.webview.html, /old\.html/);
+  // And a restored panel is what replace mode then reuses:
+  await bridge.showFromSignalFile(SIGNAL, 'after-restore');
+  assert.equal(vscode.panels.length, 0, 'no new panel created');
+  assert.match(restored.webview.html, /x\.test\/a\.html/);
+});
+
+test('schedule() debounces bursts of writes into one read', async () => {
+  const vscode = fakeVscode('{"url":"http://x.test/burst.html","ts":7}');
+  let reads = 0;
+  vscode.workspace.fs.readFile = async () => { reads++; return Buffer.from('{"url":"http://x.test/burst.html","ts":7}'); };
+  const bridge = createBridge(vscode, { nextNonce: () => 'n' });
+  bridge.schedule(SIGNAL, 'burst');
+  bridge.schedule(SIGNAL, 'burst');
+  bridge.schedule(SIGNAL, 'burst');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(reads, 1);
+  assert.equal(vscode.panels.length, 1);
+});
+
+test('startPolling notices a newly written signal without any command', async () => {
+  let text = '{"url":"http://x.test/first.html","ts":1}';
+  const vscode = fakeVscode(text);
+  vscode.workspace.fs.readFile = async () => Buffer.from(text);
+  const bridge = createBridge(vscode, { nextNonce: () => 'n' });
+  const stop = bridge.startPolling(SIGNAL, 20);
+  await new Promise((r) => setTimeout(r, 70));
+  text = '{"url":"http://x.test/second.html","ts":2}';
+  await new Promise((r) => setTimeout(r, 70));
+  stop();
+  assert.equal(vscode.panels.length, 1, 'polling + replace = one panel, updated');
+  assert.match(vscode.panels[0].webview.html, /second\.html/);
+});
+
+test('panel buttons act only on our own panel (reload/external/close)', async () => {
+  const opened = [];
+  const vscode = fakeVscode('{"url":"http://x.test/a.html","ts":1}');
+  vscode.env.openExternal = async (uri) => { opened.push(String(uri)); return true; };
+  const bridge = createBridge(vscode, { nextNonce: () => 'n' });
+  await bridge.showFromSignalFile(SIGNAL, 'test');
+  const panel = vscode.panels[0];
+  const htmlBefore = panel.webview.html;
+  await panel._msgCb({ act: 'reload' });
+  assert.equal(typeof panel.webview.html, 'string');
+  assert.ok(panel.webview.html.length > 0);
+  await panel._msgCb({ act: 'open' });
+  assert.deepEqual(opened, ['http://x.test/a.html']);
+  await panel._msgCb({ act: 'close' });
+  assert.equal(panel.disposed, true);
+  assert.equal(bridge.panels.size, 0);
+  assert.ok(htmlBefore.includes('x.test'));
+});
+
+test('tutorial buttons: write-signal writes a real signal file; demo-report pushes', async () => {
+  const vscode = fakeVscode('{"url":"http://x.test/a.html","ts":1}');
+  let written = null;
+  vscode.workspace.fs.writeFile = async (uri, bytes) => { written = { uri, text: Buffer.from(bytes).toString() }; };
   const bridge = createBridge(vscode, {
     startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
-    onShow: (url) => seen.push(url),
+    nextNonce: () => 'n',
   });
-  await bridge.showFromSignalFile('.vscode/preview-push.json', 'test');
-  assert.deepEqual(seen, ['http://127.0.0.1:54321/a/b.html']);
+
+  await bridge.showTutorial('test');
+  assert.equal(vscode.panels.length, 1);
+  assert.match(vscode.panels[0].webview.html, /Demo &amp; tutorial|Demo \/ Tutorial|demo-report/);
+  assert.match(vscode.panels[0].webview.html, /data-act="write-signal"/);
+
+  await vscode.panels[0]._msgCb({ act: 'write-signal' });
+  assert.ok(written, 'signal file written to workspace');
+  const parsed = JSON.parse(written.text);
+  assert.equal(parsed.path, 'demo/report.html');
+
+  await vscode.panels[0]._msgCb({ act: 'demo-report' });
+  assert.equal(vscode.panels.length, 1, 'replace mode reuses the tutorial panel');
+  assert.match(vscode.panels[0].webview.html, /demo\/report\.html/);
 });

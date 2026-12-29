@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0
+
+- Panels are ours now: tracked by object identity under our own view type.
+  We never navigate or close Simple Browser's shared singleton or any panel
+  we did not create.
+- `simpleBrowserPush.openMode`: `replace` (reuse most recent panel, bring
+  to front) or `new` (a panel per push). `simpleBrowserPush.bringToFront`
+  controls focus.
+- Built-in demo/tutorial: **Show Demo / Tutorial** command opens a tutorial
+  panel whose buttons perform live pushes (including writing a real signal
+  file); the example report ships as a virtual `demo/report.html`.
+
+
 ## 0.2.0
 
 - Path signals are served by the extension itself on an ephemeral loopback

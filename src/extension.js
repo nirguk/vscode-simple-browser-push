@@ -7,60 +7,130 @@
 //
 // Fix, in one idea: the agent writes a tiny signal file into the workspace
 // (default .vscode/preview-push.json, schema in src/signal.js); this
-// extension notices it and opens the URL in VS Code's built-in Simple
-// Browser. No clicks, no focus tricks. Preferred signals carry a workspace
-// path, which the extension serves itself on an ephemeral loopback port
-// (see src/server.js) — no container server, no port forwarding, ever.
-// Legacy {url} signals are still honoured as-is.
+// extension polls it (UI extensions miss watcher events for remote
+// workspaces — proven live) and shows the target in a panel it owns.
+// Preferred signals carry a workspace path, served by the extension itself
+// on an ephemeral loopback port (src/server.js) — no container server, no
+// port forwarding. Legacy {url} signals are framed the same way.
 //
-// "Notices" is polling, deliberately: this is a UI extension, and UI
-// extensions do not reliably receive FileSystemWatcher events for remote
-// workspaces (proven live 2026-12-29: watcher silent, reads fine). A 1.5s
-// poll of a ~100-byte file is cheap, and dedupe makes repeats free.
-//
-// The VS Code-facing half is deliberately thin and dependency-injected
-// (createBridge) so the whole flow is testable with a fake `vscode` module
-// — see test/extension.test.js. All parsing/dedupe logic lives in
-// src/signal.js. Total runtime code is ~130 lines.
+// Panels are OURS, identified structurally: they use our own viewType and
+// are tracked by object identity in a Set. We only ever navigate/dispose
+// panels in that set — never Simple Browser's shared singleton, never a
+// panel a user or another extension opened. `openMode: "replace"` reuses
+// our most recent panel and brings it to front; `"new"` makes one per push.
 //
 // Author: nirguk. Licence: MIT (see LICENSE). Repo:
 // https://github.com/nirguk/vscode-simple-browser-push
 
 'use strict';
 
+const crypto = require('crypto');
 const path = require('path');
 const { parseSignal } = require('./signal');
 const { startPreviewServer } = require('./server');
+const { buildPanelHtml } = require('./panelHtml');
+const { buildTutorialHtml, buildExampleReportHtml, TUTORIAL_PATH, REPORT_PATH } = require('./demo');
 
-const SHOW_COMMAND = 'simpleBrowser.show'; // built-in Simple Browser (verified in microsoft/vscode)
+const VIEW_TYPE = 'simpleBrowserPush.view';
 const DEFAULT_SIGNAL_PATH = path.join('.vscode', 'preview-push.json');
 const DEBOUNCE_MS = 150;
+const POLL_MS = 1500;
 
 function createBridge(vscode, deps = {}) {
+  const panels = new Set(); // object identity is the ownership proof
   let lastShownKey = '';
   let debounce = null;
   let serverBaseUrl = null; // memoized promise<string> once started
+  const nextNonce = deps.nextNonce || (() => crypto.randomBytes(16).toString('hex'));
+
+  function setting(key, fallback) {
+    try {
+      const value = vscode.workspace.getConfiguration('simpleBrowserPush').get(key);
+      return value === undefined || value === null ? fallback : value;
+    } catch (_) {
+      return fallback;
+    }
+  }
 
   async function ensureServerUrl() {
     if (!serverBaseUrl) {
-      const start = deps.startServer || (() => {
-        const folders = vscode.workspace.workspaceFolders;
-        const readWorkspaceFile = async (relPath) => {
-          try {
-            const uri = vscode.Uri.joinPath(folders[0].uri, ...relPath.split('/'));
-            return Buffer.from(await vscode.workspace.fs.readFile(uri));
-          } catch (_) {
-            return null;
-          }
-        };
-        const forbiddenPorts = vscode.workspace
-          .getConfiguration('simpleBrowserPush')
-          .get('forbiddenPorts');
-        return startPreviewServer(readWorkspaceFile, { forbiddenPorts });
-      });
+      const start =
+        deps.startServer ||
+        (() => {
+          const folders = vscode.workspace.workspaceFolders;
+          const readWorkspaceFile = async (relPath) => {
+            if (relPath === REPORT_PATH) {
+              return Buffer.from(buildExampleReportHtml());
+            }
+            if (relPath === TUTORIAL_PATH) {
+              return Buffer.from(buildTutorialHtml(deps.nextNonce ? deps.nextNonce() : 'demo'));
+            }
+            try {
+              const uri = vscode.Uri.joinPath(folders[0].uri, ...relPath.split('/'));
+              return Buffer.from(await vscode.workspace.fs.readFile(uri));
+            } catch (_) {
+              return null;
+            }
+          };
+          const forbiddenPorts = vscode.workspace
+            .getConfiguration('simpleBrowserPush')
+            .get('forbiddenPorts');
+          return startPreviewServer(readWorkspaceFile, { forbiddenPorts });
+        });
       serverBaseUrl = start().then(({ baseUrl }) => baseUrl);
     }
     return serverBaseUrl;
+  }
+
+  function wirePanel(panel, initial, opts = {}) {
+    const current = { ...initial }; // {url, title}
+    let customHtml = opts.html || null; // tutorial page: direct HTML, no iframe
+    const render = () => {
+      panel.webview.html = customHtml || buildPanelHtml({ ...current, nonce: nextNonce() });
+    };
+    panel.webview.onDidReceiveMessage(async (msg) => {
+      if (!msg || typeof msg.act !== 'string') return;
+      if (msg.act === 'reload') {
+        render();
+      } else if (msg.act === 'open') {
+        await vscode.env.openExternal(vscode.Uri.parse(current.url));
+      } else if (msg.act === 'close') {
+        panel.dispose(); // ours by construction — in `panels`
+      } else if (msg.act === 'demo-report') {
+        await showTarget({ path: REPORT_PATH }, 'Example report', 'demo');
+      } else if (msg.act === 'demo-new') {
+        await showTarget({ path: REPORT_PATH }, 'Example report (new panel)', 'demo', { forceMode: 'new' });
+      } else if (msg.act === 'demo-tutorial') {
+        await showTutorial('demo');
+      } else if (msg.act === 'write-signal') {
+        await writeDemoSignal();
+      } else if (msg.act === 'open-settings') {
+        await vscode.commands.executeCommand('workbench.action.openSettings', '@ext:nirguk.simple-browser-push');
+      }
+    });
+    panel.onDidDispose(() => panels.delete(panel));
+    panels.add(panel);
+    const entry = {
+      panel,
+      setContent: (next) => { Object.assign(current, next); customHtml = null; render(); },
+    };
+    panel._sbp = entry;
+    render();
+    return entry;
+  }
+
+  function mostRecentPanel() {
+    let last;
+    for (const panel of panels) last = panel;
+    return last;
+  }
+
+  // Serializer entry point after a window reload. VS Code only calls this
+  // for panels of OUR viewType, so adoption can never claim anyone else's.
+  function adoptRestoredPanel(panel, state) {
+    const url = state && typeof state.url === 'string' ? state.url : 'about:blank';
+    const title = state && typeof state.title === 'string' ? state.title : 'Preview';
+    return wirePanel(panel, { url, title });
   }
 
   async function showFromSignalFile(signalPath, reason) {
@@ -68,10 +138,7 @@ function createBridge(vscode, deps = {}) {
     if (!folders || folders.length === 0) {
       return { shown: false, reason: 'no-workspace' };
     }
-    const uri = vscode.Uri.joinPath(
-      folders[0].uri,
-      ...signalPath.split(path.sep)
-    );
+    const uri = vscode.Uri.joinPath(folders[0].uri, ...signalPath.split(path.sep));
     let text;
     try {
       text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
@@ -86,30 +153,88 @@ function createBridge(vscode, deps = {}) {
       return { shown: false, reason: 'duplicate' };
     }
     lastShownKey = signal.key;
-    const url = signal.path
-      ? `${await ensureServerUrl()}/${signal.path.split('/').map(encodeURIComponent).join('/')}`
-      : signal.url;
-    console.log(`[simple-browser-push] ${reason}: opening ${url}`);
-    await vscode.commands.executeCommand(SHOW_COMMAND, url);
-    if (deps.onShow) {
-      deps.onShow(url);
-    }
-    await vscode.window.showInformationMessage(
-      `Preview pushed: ${signal.title}`
+    return showTarget(
+      signal.path ? { path: signal.path } : { url: signal.url },
+      signal.title,
+      reason
     );
+  }
+
+  // The display half, shared by signal pushes and demo actions: resolve the
+  // target to a URL, then replace-or-create one of OUR tracked panels and
+  // (unless configured otherwise) bring it to the front.
+  async function showTarget(target, title, reason, opts = {}) {
+    const url = target.path
+      ? `${await ensureServerUrl()}/${target.path.split('/').map(encodeURIComponent).join('/')}`
+      : target.url;
+    const bringToFront = setting('bringToFront', true) !== false;
+    const openMode = opts.forceMode || setting('openMode', 'replace');
+
+    let entry;
+    const existing = openMode === 'new' ? undefined : mostRecentPanel();
+    if (existing && existing._sbp) {
+      entry = existing._sbp;
+      entry.setContent({ url, title });
+      panelTitle(existing, title);
+    } else {
+      const panel = vscode.window.createWebviewPanel(VIEW_TYPE, title, {
+        viewColumn: vscode.ViewColumn.Active,
+        preserveFocus: !bringToFront,
+      }, { enableScripts: true, retainContextWhenHidden: true });
+      entry = wirePanel(panel, { url, title });
+    }
+    // Bring it to front (or not) — reveal on a tracked panel only.
+    const targetPanel = entry.panel;
+    targetPanel.reveal(undefined, !bringToFront);
+
+    console.log(`[simple-browser-push] ${reason}: showing ${url} (${openMode})`);
+    if (deps.onShow) deps.onShow(url);
+    await vscode.window.showInformationMessage(`Preview pushed: ${title}`);
     return { shown: true, url };
   }
 
+  function panelTitle(panel, title) {
+    try { panel.title = title; } catch (_) {}
+  }
+
+  // Tutorial/command entry: always a fresh panel with the demo page as
+  // direct HTML (its buttons post back to the message handler above).
+  async function showTutorial(reason) {
+    const bringToFront = setting('bringToFront', true) !== false;
+    const panel = vscode.window.createWebviewPanel(VIEW_TYPE, 'Demo / Tutorial', {
+      viewColumn: vscode.ViewColumn.Active,
+      preserveFocus: !bringToFront,
+    }, { enableScripts: true, retainContextWhenHidden: true });
+    wirePanel(panel, { url: '', title: 'Demo / Tutorial' }, { html: buildTutorialHtml(nextNonce()) });
+    panel.reveal(undefined, !bringToFront);
+    console.log(`[simple-browser-push] ${reason}: tutorial panel opened`);
+    return { shown: true, url: TUTORIAL_PATH };
+  }
+
+  // The tutorial's "write a real signal" button: writes the genuine signal
+  // file into the workspace and steps back — the poller does the rest.
+  async function writeDemoSignal() {
+    const folders = vscode.workspace.workspaceFolders;
+    if (!folders || folders.length === 0) return { shown: false, reason: 'no-workspace' };
+    const relative = signalPathSetting(vscode);
+    const uri = vscode.Uri.joinPath(folders[0].uri, ...relative.split(path.sep));
+    const payload = JSON.stringify({
+      path: REPORT_PATH,
+      title: 'Example report (pushed by tutorial button)',
+      ts: Date.now(),
+    }, null, 2);
+    await vscode.workspace.fs.writeFile(uri, Buffer.from(payload));
+    return { shown: true, url: REPORT_PATH };
+  }
+
   function schedule(signalPath, reason) {
-    if (debounce) {
-      clearTimeout(debounce);
-    }
+    if (debounce) clearTimeout(debounce);
     debounce = setTimeout(() => {
       showFromSignalFile(signalPath, reason).catch(() => {});
     }, DEBOUNCE_MS);
   }
 
-  function startPolling(signalPath, intervalMs = 1500) {
+  function startPolling(signalPath, intervalMs = POLL_MS) {
     const timer = setInterval(() => {
       showFromSignalFile(signalPath, 'poll').catch(() => {});
     }, intervalMs);
@@ -118,30 +243,28 @@ function createBridge(vscode, deps = {}) {
 
   return {
     showFromSignalFile,
+    showTarget,
+    showTutorial,
+    writeDemoSignal,
     schedule,
     startPolling,
+    adoptRestoredPanel,
+    panels,
     reset: () => { lastShownKey = ''; },
   };
 }
 
 function signalPathSetting(vscode) {
-  const value = vscode.workspace
-    .getConfiguration('simpleBrowserPush')
-    .get('signalPath');
+  const value = vscode.workspace.getConfiguration('simpleBrowserPush').get('signalPath');
   return typeof value === 'string' && value ? value : DEFAULT_SIGNAL_PATH;
 }
 
 function activate(context) {
   const vscode = require('vscode');
 
-  // Status bar affordance: shows the live preview port once serving;
-  // clicking it jumps to this extension's settings (see below).
-  const statusBarItem = vscode.window.createStatusBarItem(
-    vscode.StatusBarAlignment.Left,
-    100
-  );
+  const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBarItem.command = 'simpleBrowserPush.openSettings';
-  statusBarItem.tooltip = 'Simple Browser Push: click to change settings (forbidden ports, signal file)';
+  statusBarItem.tooltip = 'Simple Browser Push: click to change settings (forbidden ports, signal file, open mode)';
   context.subscriptions.push(statusBarItem);
 
   const bridge = createBridge(vscode, {
@@ -151,30 +274,40 @@ function activate(context) {
       statusBarItem.show();
     },
   });
+
+  // Restore is scoped to our viewType by VS Code itself: only panels we
+  // created (in any earlier session of this window) are ever handed here.
+  context.subscriptions.push(
+    vscode.window.registerWebviewPanelSerializer(VIEW_TYPE, {
+      deserializeWebviewPanel: (panel, state) => bridge.adoptRestoredPanel(panel, state),
+    })
+  );
+
   const folders = vscode.workspace.workspaceFolders;
   if (folders && folders.length > 0) {
     const relative = signalPathSetting(vscode);
-    const stopPolling = bridge.startPolling(relative);
-    context.subscriptions.push({ dispose: stopPolling });
-    // Honour a signal an agent wrote before this window opened.
+    context.subscriptions.push({ dispose: bridge.startPolling(relative) });
     bridge.schedule(relative, 'activation');
   }
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('simpleBrowserPush.showDemo', () =>
+      bridge.showTutorial('command')
+    )
+  );
   context.subscriptions.push(
     vscode.commands.registerCommand('simpleBrowserPush.openSettings', () =>
       vscode.commands.executeCommand('workbench.action.openSettings', '@ext:nirguk.simple-browser-push')
     )
   );
   context.subscriptions.push(
-    vscode.commands.registerCommand(
-      'simpleBrowserPush.showLast',
-      () => {
-        bridge.reset();
-        return bridge.showFromSignalFile(signalPathSetting(vscode), 'command');
-      }
-    )
+    vscode.commands.registerCommand('simpleBrowserPush.showLast', () => {
+      bridge.reset();
+      return bridge.showFromSignalFile(signalPathSetting(vscode), 'command');
+    })
   );
 }
 
 function deactivate() {}
 
-module.exports = { activate, deactivate, createBridge, DEFAULT_SIGNAL_PATH };
+module.exports = { activate, deactivate, createBridge, DEFAULT_SIGNAL_PATH, VIEW_TYPE };

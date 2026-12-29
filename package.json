@@ -1,8 +1,8 @@
 {
   "name": "simple-browser-push",
   "displayName": "Simple Browser Push",
-  "description": "Zero-touch preview: an agent or script writes a signal file, and the URL opens in VS Code's built-in Simple Browser. No clicks.",
-  "version": "0.2.0",
+  "description": "Zero-touch preview: an agent or script writes a signal file, and the page opens in a tracked panel the extension owns \u2014 served by the extension itself. No clicks, no port forwarding.",
+  "version": "0.3.0",
   "publisher": "nirguk",
   "author": {
     "name": "nirguk",
@@ -48,6 +48,10 @@
       {
         "command": "simpleBrowserPush.openSettings",
         "title": "Simple Browser Push: Open Settings (signal file, forbidden ports)"
+      },
+      {
+        "command": "simpleBrowserPush.showDemo",
+        "title": "Simple Browser Push: Show Demo / Tutorial"
       }
     ],
     "configuration": {
@@ -68,6 +72,20 @@
           },
           "default": [],
           "description": "Ports (or ranges like \"8000-8010\") the preview server must never take, even if free. The OS picks an ephemeral port; forbidden ones are skipped and another is chosen."
+        },
+        "simpleBrowserPush.openMode": {
+          "type": "string",
+          "enum": [
+            "replace",
+            "new"
+          ],
+          "default": "replace",
+          "description": "replace: reuse our most recent panel, navigating it in place. new: a fresh panel per push."
+        },
+        "simpleBrowserPush.bringToFront": {
+          "type": "boolean",
+          "default": true,
+          "description": "Bring the pushed panel to the front and focus it. Turn off to open previews quietly beside your work."
         }
       }
     }
