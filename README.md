@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon-512.png" width="160" alt="Simple Browser Push icon: a browser card with an amber title bar"></p>
+
 # Simple Browser Push for VS Code
 
 **Zero-touch preview for agent-written output.** Your coding agent or script
