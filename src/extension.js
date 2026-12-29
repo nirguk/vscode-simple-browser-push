@@ -41,6 +41,7 @@ function createBridge(vscode, deps = {}) {
   let lastShownKey = '';
   let debounce = null;
   let serverBaseUrl = null; // memoized promise<string> once started
+  const deadlines = new Map(); // panelKey|path -> endsAt epoch ms (timed demo reports)
   const nextNonce = deps.nextNonce || (() => crypto.randomBytes(16).toString('hex'));
 
   function setting(key, fallback) {
@@ -177,9 +178,20 @@ function createBridge(vscode, deps = {}) {
   // target to a URL, then replace-or-create one of OUR tracked panels and
   // (unless configured otherwise) bring it to the front.
   async function showTarget(target, title, reason, opts = {}) {
-    const url = target.path
+    let url = target.path
       ? `${await ensureServerUrl()}/${target.path.split('/').map(encodeURIComponent).join('/')}`
       : target.url;
+    // Timed demo reports count to an absolute deadline owned here: the
+    // first show fixes endsAt; repushes reuse it, so a reload/reveal shows
+    // true remaining time even if the tab sat hidden and unloaded meanwhile.
+    const timed = target.path && TIMED_REPORTS.find((r) => target.path === `demo/report${r.n}.html`);
+    if (timed) {
+      const key = opts.panelKey || target.path;
+      if (!deadlines.has(key)) {
+        deadlines.set(key, Date.now() + timed.seconds * 1000);
+      }
+      url += `?endsAt=${deadlines.get(key)}`;
+    }
     const bringToFront = setting('bringToFront', true) !== false;
     const openMode = opts.forceMode || setting('openMode', 'replace');
 
@@ -230,6 +242,7 @@ function createBridge(vscode, deps = {}) {
   async function runDemoSequence() {
     for (const timer of demoTimers) cancelLater(timer);
     demoTimers = [];
+    for (const report of TIMED_REPORTS) deadlines.delete(`demo${report.n}`);
     for (const report of TIMED_REPORTS) {
       await showTarget(
         { path: `demo/report${report.n}.html` },

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.2
+
+- Demo timers are deadline-based: hidden webview tabs load/throttle only
+  when first viewed, so per-page elapsed counting drifted from the
+  conductor's clock. The extension fixes an absolute `endsAt` per timed
+  report at creation and repushes preserve it — a report revealed late
+  shows true remaining time, never a restarted countdown.
+
+
 ## 0.4.1
 
 - Fix: the "Preview pushed" toast is no longer awaited. Its promise only

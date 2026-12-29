@@ -26,7 +26,8 @@ test('timed reports carry 9/6/3 live countdowns and distinct themes', () => {
   const htmls = TIMED_REPORTS.map(buildTimedReportHtml);
   assert.equal(new Set(htmls).size, 3, 'differently themed');
   TIMED_REPORTS.forEach((r, i) => {
-    assert.ok(htmls[i].includes(`let left = ${r.seconds}`), `report ${r.n} starts at ${r.seconds}`);
+    assert.ok(htmls[i].includes('endsAt'), `report ${r.n} counts to an absolute deadline`);
+    assert.ok(htmls[i].includes('visibilitychange'), 'refreshes on reveal');
     assert.ok(htmls[i].includes('setInterval'), 'live JS countdown');
     assert.ok(htmls[i].includes(r.accent), 'themed accent present');
   });

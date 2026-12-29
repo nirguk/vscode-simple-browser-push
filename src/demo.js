@@ -175,21 +175,26 @@ function buildTimedReportHtml({ n, seconds, title, accent, bg, note }) {
 <p>${escapeHtml(note)}</p>
 <p id="status">counting down…</p>
 <script>
-  let left = ${seconds};
+  // Deadline-based, not tick-based: hidden webview tabs may not load (or may
+  // throttle timers) until first viewed, so elapsed counting drifts.
+  // ?endsAt=<epoch ms> is set by the extension when the panel is created;
+  // every render recomputes what is truly left, whenever that happens.
   const total = ${seconds};
+  const endsAt = Number(new URLSearchParams(location.search).get('endsAt')) || (Date.now() + total * 1000);
   const el = document.getElementById('count');
   const bar = document.getElementById('bar');
   const status = document.getElementById('status');
-  const tick = setInterval(() => {
-    left -= 1;
-    if (left <= 0) {
-      left = 0;
-      clearInterval(tick);
-      status.innerHTML = '<span class="done">0 — reached zero. The conductor has the next cue.</span>';
-    }
+  function render() {
+    const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
     el.textContent = left;
     bar.style.width = (left / total * 100) + '%';
-  }, 1000);
+    if (left <= 0) {
+      status.innerHTML = '<span class="done">0 — reached zero. The conductor has the next cue.</span>';
+    }
+  }
+  render();
+  setInterval(render, 250);
+  document.addEventListener('visibilitychange', render);
 </script>
 </body></html>`;
 }

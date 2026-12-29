@@ -293,3 +293,19 @@ test('REGRESSION (0.4.1): a never-dismissed toast must not stall a sequence', as
   assert.equal(result.shown, true);
   assert.equal(vscode.panels.length, 3, 'all three reports opened despite pending toast');
 });
+
+test('timed reports get a fixed deadline; repush preserves it (no restart)', async () => {
+  const vscode = fakeVscode('{"url":"http://x.test/unused.html","ts":0}');
+  const bridge = createBridge(vscode, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
+  });
+  await bridge.showTarget({ path: 'demo/report2.html' }, 'Report 2', 'demo', { forceMode: 'new', panelKey: 'demo2' });
+  const first = vscode.panels[0].webview.html.match(/endsAt=(\d+)/)[1];
+  const expected = Date.now() + 6000;
+  assert.ok(Math.abs(Number(first) - expected) < 2000, 'deadline ≈ now + 6s');
+  await bridge.showTarget({ path: 'demo/report2.html' }, 'Report 2', 'demo-repush', { panelKey: 'demo2' });
+  const second = vscode.panels[0].webview.html.match(/endsAt=(\d+)/)[1];
+  assert.equal(second, first, 'repush must not restart the countdown');
+  assert.equal(vscode.panels.length, 1, 'same keyed panel reused');
+});
