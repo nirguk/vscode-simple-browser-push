@@ -6,9 +6,9 @@
 // serves the workspace file (read via vscode.workspace.fs) on an ephemeral
 // loopback port, Simple Browser can always reach it — zero human steps.
 //
-// Trust boundary, stated plainly: binds 127.0.0.1 only, GET only, and only
-// paths that stay inside the workspace (no ".." segments, no absolute
-// paths). Anyone who can write the signal file could already write
+// Trust boundary, stated plainly: binds 127.0.0.1 only, GET/HEAD only,
+// Host must be our own loopback origin, and only paths that stay inside
+// the workspace (no ".." segments, no absolute paths). Anyone who can write the signal file could already write
 // workspace files, so serving them to loopback adds no new exposure.
 
 'use strict';
@@ -76,12 +76,38 @@ function contentTypeFor(relPath) {
 
 // readWorkspaceFile(relPath) -> Promise<Buffer|null>
 function createPreviewServer(readWorkspaceFile) {
-  return http.createServer(async (req, res) => {
+  let server;
+  server = http.createServer(async (req, res) => {
+    // Host check (DNS-rebinding defence): a hostile website that somehow
+    // learns the ephemeral port must not be able to read workspace files
+    // through it. Only our own loopback origin, on the listening port,
+    // may be served. (A unit caller that never listens gets no port and
+    // therefore serves nothing.)
+    const address = server.address();
+    const expectedHost = address ? `127.0.0.1:${address.port}` : null;
+    if (!expectedHost || req.headers.host !== expectedHost) {
+      res.writeHead(403).end('forbidden host');
+      return;
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405).end();
       return;
     }
-    const relPath = safeRelativePath(new URL(req.url, 'http://127.0.0.1').pathname);
+    let relPath;
+    try {
+      relPath = safeRelativePath(new URL(req.url, 'http://127.0.0.1').pathname);
+    } catch (_) {
+      res.writeHead(400).end('bad request');
+      return;
+    }
+    // Defence in depth: the URL parser normalises dot-segments away
+    // ("/../x" and "/%2e%2e/x" both become "/x"), so also run the guard
+    // over the raw request path — a traversal attempt is refused 403
+    // outright instead of being silently rewritten into the workspace.
+    if (relPath && typeof req.url === 'string' && req.url.startsWith('/')) {
+      const rawPath = req.url.split('?')[0].split('#')[0];
+      if (safeRelativePath(rawPath) === null) relPath = null;
+    }
     if (!relPath || !isServablePath(relPath)) {
       res.writeHead(403).end('forbidden');
       return;
@@ -104,6 +130,7 @@ function createPreviewServer(readWorkspaceFile) {
     });
     res.end(req.method === 'HEAD' ? undefined : body);
   });
+  return server;
 }
 
 // User-declared forbidden ports: "free" is not the same as "acceptable".
@@ -129,7 +156,7 @@ function parseForbiddenPorts(entries) {
   // Malformed entries are ignored: a typo must never break previewing.
   // (bridge.js surfaces them once via a warning — see invalidForbiddenEntries.)
   const ranges = [];
-  for (const entry of entries || []) {
+  for (const entry of Array.isArray(entries) ? entries : []) {
     const parsed = parseForbiddenEntry(entry);
     if (parsed) ranges.push(parsed);
   }
@@ -137,7 +164,7 @@ function parseForbiddenPorts(entries) {
 }
 
 function invalidForbiddenEntries(entries) {
-  return (entries || []).filter((entry) => parseForbiddenEntry(entry) === null);
+  return (Array.isArray(entries) ? entries : []).filter((entry) => parseForbiddenEntry(entry) === null);
 }
 
 function isForbidden(port, ranges) {
@@ -157,9 +184,12 @@ function listenOnce(server) {
 async function startPreviewServer(readWorkspaceFile, options = {}) {
   const forbidden = parseForbiddenPorts(options.forbiddenPorts);
   const maxAttempts = options.maxAttempts ?? 10;
+  // Test seam: options._listenOnce replaces the real listen-once step so
+  // the forbidden-port retry can be driven deterministically.
+  const listen = options._listenOnce || listenOnce;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const server = createPreviewServer(readWorkspaceFile);
-    const port = await listenOnce(server);
+    const port = await listen(server);
     if (!isForbidden(port, forbidden)) {
       return { server, baseUrl: `http://127.0.0.1:${port}` };
     }

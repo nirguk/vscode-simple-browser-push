@@ -137,6 +137,9 @@ is the trust boundary: anything that can write your workspace can ask for a prev
 
 <script nonce="${nonce}">
   const api = acquireVsCodeApi();
+  // Persisted so the panel serializer can rebuild the tutorial as fresh
+  // HTML after a reload instead of stranding it as a blank preview.
+  api.setState({ kind: 'tutorial', title: 'Demo / Tutorial' });
   document.querySelectorAll('button[data-act]').forEach((b) =>
     b.addEventListener('click', () => api.postMessage({ act: b.dataset.act }))
   );

@@ -57,3 +57,14 @@ test('copy action puts the block on the clipboard (and never writes AGENTS.md)',
 
   assert.equal(state.written, null, 'copy must not write any file');
 });
+
+const fs = require('fs');
+const path = require('path');
+
+test('README carries the generated agent block verbatim', () => {
+  const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+  assert.ok(
+    readme.includes(buildAgentInstructionsBlock().trim()),
+    'README agent section must stay identical to the Copy output'
+  );
+});

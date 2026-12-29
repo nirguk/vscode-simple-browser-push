@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.7.4
+
+- Pre-publication review fixes (no feature changes):
+  - Security: the preview server rejects foreign `Host` headers
+    (DNS-rebinding defence), refuses traversal attempts at the HTTP
+    layer, and returns 400 rather than hanging on a malformed URL;
+    `signalPath` values containing `..` fall back to the default;
+    remote workspaces are read through the VS Code API by scheme,
+    never from a same-named local path.
+  - Correctness: panels restored after a window reload are rebuilt
+    against the live server port (tutorial panels rebuilt as HTML)
+    instead of pointing at the previous session's dead port;
+    `bringToFront: false` now opens quietly in the Beside column
+    without revealing over the active editor; a failed push shows
+    one error notification per signal; malformed (non-array)
+    `forbiddenPorts` falls back to the default; timed demo reports
+    restart their countdowns on a fresh run.
+  - Docs: settings precedence stated correctly (workspace settings
+    override user settings in VS Code); bursts-between-polls and
+    GET/HEAD wording corrected; `signalPath` reload requirement
+    documented.
+  - Packaging: `assets/` no longer ships in the `.vsix` (the README
+    hero image loads from a commit-pinned URL; the manifest icon is
+    the root `icon.png`).
+  - Tests: 63 passing, including new Host/traversal/retry, symlink
+    containment, remote-scheme, and restored-panel coverage.
+
 ## 0.7.3
 
 - Branding: the ZT extension icon is now authored as SVG

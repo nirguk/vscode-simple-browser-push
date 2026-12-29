@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/zero-touch-512.png" width="220" alt="Simple Browser Push artwork: a robot signalling zero-touch, with an arrow to an eye"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/nirguk/vscode-simple-browser-push/256685bcb40ce578869bb6e8639d51d8c31dfe0d/assets/zero-touch-512.png" width="220" alt="Simple Browser Push artwork: a robot signalling zero-touch, with an arrow to an eye"></p>
 
 # Simple Browser Push for VS Code
 
@@ -29,7 +29,7 @@ agent renders output ──► writes .vscode/preview-push.json ──► extens
 
 ## Quick start
 
-1. **Install.** Marketplace (once published): search “Simple Browser Push”
+1. **Install.** Marketplace: search “Simple Browser Push”
    in the Extensions view, or list `nirguk.simple-browser-push` under
    `customizations.vscode.extensions` in a devcontainer. From a local build:
    `code --install-extension simple-browser-push-<version>.vsix`.
@@ -143,10 +143,11 @@ recommended). Two forms:
 Rules enforced for you:
 
 - Malformed or half-written signals are ignored — the next complete write wins.
-- Bursts of writes are debounced; identical repeats are deduplicated (in
-  `show-once` activation mode, across reloads too — see below).
+- Bursts of writes between polls are coalesced — the latest complete
+  write wins; identical repeats are deduplicated (in `show-once`
+  activation mode, across reloads too — see below).
 - `path` signals need nothing else running. The server binds **loopback
-  only**, serves **GET only**, and sends `Cache-Control: no-store` so
+  only**, serves **GET/HEAD only**, and sends `Cache-Control: no-store` so
   re-rendered pages never serve stale.
 
 Minimal shell example:
@@ -178,8 +179,12 @@ Three ways in:
 3. **Status bar** — once serving, an eye-icon item shows the live port
    (`$(eye) Preview Push :54321`); clicking it opens the same settings.
 
-Settings precedence is VS Code's own: your user settings override a
-workspace's committed `.vscode/settings.json` on your machine. (The
+Settings precedence is VS Code's own: a workspace's committed
+`.vscode/settings.json` overrides your user settings on your machine —
+so a workspace-committed setting (such as `forbiddenPorts`) governs
+everyone who opens that workspace, which is exactly why it is a
+per-user policy worth stating in your own settings rather than the
+workspace's. (The
 Marketplace *web* page is read-only by design; these affordances live in
 the VS Code client.)
 
@@ -216,6 +221,10 @@ agent writes per push:
   chosen (up to 10 tries; exhausting them fails the push loudly rather
   than quietly taking a reserved port).
 - Read once when the server first starts — change it and reload the window.
+- Likewise, `signalPath` is read once when polling starts — change it
+  and reload the window; until then the poller keeps the old path
+  (the tutorial's buttons and *Show Last Pushed Preview* read the
+  setting fresh, so they would disagree with the poller).
 - This governs only ports this extension chooses; it cannot stop other
   programs, and the OS already prevents taking any port in active use.
 
@@ -356,7 +365,7 @@ npm run package   # vsce package → .vsix
 
 Tests prove: signal → exactly one tracked panel shown (replace reuses +
 reveals; new accumulates; keyed panels addressable), duplicates/garbage
-ignored, bursts debounced, disposed panels forgotten, stale signals don't
+ignored, writes between polls coalesced, disposed panels forgotten, stale signals don't
 resurrect in `show-once`, timed deadlines preserved across repushes, and a
 never-dismissed toast can't stall a sequence. Webview rendering itself is
 exercised for real on first install.

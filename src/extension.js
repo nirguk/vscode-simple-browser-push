@@ -49,9 +49,16 @@ function activate(context) {
         Promise.resolve(context.workspaceState.update(key, value)).catch(() => {});
       },
     },
-    onShow: (url) => {
-      const port = new URL(url).port;
-      statusBarItem.text = port ? `$(eye) Preview Push :${port}` : '$(eye) Preview Push';
+    onShow: (url, target) => {
+      // The status bar advertises the preview server's port, so only a
+      // `path` push (served by us) updates it — a legacy `url` push
+      // shows the icon without claiming that URL's port as ours.
+      if (target && target.path) {
+        const port = new URL(url).port;
+        statusBarItem.text = port ? `$(eye) Preview Push :${port}` : '$(eye) Preview Push';
+      } else {
+        statusBarItem.text = '$(eye) Preview Push';
+      }
       statusBarItem.show();
     },
   });

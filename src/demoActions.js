@@ -40,7 +40,7 @@ function createDemoActions(vscode, { panels, showTarget, clearSignal, resetTimed
   }
 
   // Orchestration demo: open Reports 1-2-3 at once (each its own keyed
-  // panel, live countdowns 9/6/3 in-page), then repush Report 2 to the
+  // panel, live countdowns 15/12/6 in-page), then repush Report 2 to the
   // front at +3s and Report 1 at +6s — fresh content, addressed by key.
   async function runDemoSequence() {
     for (const timer of sequenceTimers) cancelLater(timer);

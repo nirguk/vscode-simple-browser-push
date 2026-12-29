@@ -27,8 +27,6 @@ test('timed reports carry draining bars (no numeric readout) and distinct themes
   assert.equal(new Set(htmls).size, 3, 'differently themed');
   TIMED_REPORTS.forEach((r, i) => {
     assert.ok(htmls[i].includes('endsAt'), `report ${r.n} counts to an absolute deadline`);
-    assert.ok(htmls[i].includes('visibilitychange'), 'refreshes on reveal');
-    assert.ok(htmls[i].includes('setInterval'), 'live JS countdown');
     assert.ok(htmls[i].includes(r.accent), 'themed accent present');
   });
 });

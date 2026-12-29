@@ -17,11 +17,8 @@ demo/**
 
 # Agent operating docs (repo-only, not runtime)
 AGENTS.md
-
-
-# Vector master (PNG derivative ships for README)
-assets/zero-touch.svg
-
-# Vector masters (rendered PNGs ship for README/listing)
-assets/zero-touch.svg
-assets/icon.svg
+# Artwork masters and derivatives: the README loads its hero image from
+# a commit-pinned raw URL, and the shipped extension icon is the root
+# icon.png referenced by package.json — nothing under assets/ is needed
+# at runtime.
+assets/**

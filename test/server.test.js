@@ -108,3 +108,59 @@ test('HEAD mirrors GET checks (allowlist enforced, empty body)', async () => {
     server.close();
   }
 });
+
+const http = require('http');
+
+function rawRequest(baseUrl, rawPath, headers = {}) {
+  const { hostname, port } = new URL(baseUrl);
+  return new Promise((resolve, reject) => {
+    const req = http.request({ hostname, port, path: rawPath, headers }, (res) => {
+      res.resume();
+      res.on('end', () => resolve(res.statusCode));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('a foreign Host header is refused (DNS-rebinding defence)', async () => {
+  await withServer(async (base) => {
+    assert.equal(await rawRequest(base, '/sweep/digest/2026-12-29.html', { Host: 'attacker.example' }), 403);
+    assert.equal(await rawRequest(base, '/sweep/digest/2026-12-29.html'), 200, 'our own loopback Host is served');
+  });
+});
+
+test('a raw traversal path over HTTP is refused, and // is a 400 not a hang', async () => {
+  await withServer(async (base) => {
+    assert.equal(await rawRequest(base, '/%2e%2e/secret.txt'), 403);
+    assert.equal(await rawRequest(base, '/../secret.txt'), 403);
+    assert.equal(await rawRequest(base, '//'), 400);
+  });
+});
+
+test('a forbidden first pick is closed and retried to an allowed port', async () => {
+  let picks = 0;
+  const { listenOnce } = (() => {
+    // Real listen-once, re-implemented here to drive the retry seam.
+    const realListenOnce = (server) => new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', () => resolve(server.address().port));
+    });
+    return { listenOnce: realListenOnce };
+  })();
+  const { server, baseUrl } = await startPreviewServer(async () => Buffer.from('x'), {
+    forbiddenPorts: [59999],
+    _listenOnce: async (srv) => {
+      picks++;
+      if (picks === 1) return 59999; // pretend the OS picked a forbidden port (nothing was bound)
+      return listenOnce(srv);
+    },
+  });
+  try {
+    assert.equal(picks, 2, 'first pick was forbidden, second was taken');
+    assert.notEqual(new URL(baseUrl).port, '59999');
+    assert.equal((await fetch(`${baseUrl}/anything.txt`)).status, 200);
+  } finally {
+    server.close();
+  }
+});

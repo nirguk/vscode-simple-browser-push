@@ -19,13 +19,17 @@ function embedJson(value) {
   return JSON.stringify(value).replaceAll('<', '\\u003c');
 }
 
-function buildPanelHtml({ url, title, nonce }) {
-  const state = embedJson({ url, title });
+function buildPanelHtml({ url, title, nonce, path: relPath = null, key = null, kind = 'preview' }) {
+  // Persist enough state for the panel serializer to rebuild this panel
+  // accurately after a window reload (see panels.js adoptRestored): the
+  // workspace-relative path is what lets a `path` preview be re-pointed
+  // at the new session's server port instead of the dead old one.
+  const state = embedJson({ url, title, path: relPath, key, kind });
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src http://127.0.0.1:* http://localhost:* https:; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src http: https:; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'">
 <style>
   html, body { margin: 0; height: 100%; display: flex; flex-direction: column; background: #1e1e1e; }
   header { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font: 13px system-ui, sans-serif; color: #ddd; border-bottom: 1px solid #333; }

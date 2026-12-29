@@ -55,7 +55,7 @@ function fakeVscode(signalText, settings = {}) {
       joinPath: (base, ...parts) => ({ fsPath: path.join(base.fsPath, ...parts) }),
       parse: (s) => ({ toString: () => s }),
     },
-    ViewColumn: { Active: 1 },
+    ViewColumn: { Active: 1, Beside: 2 },
     env: { openExternal: async () => true },
     window: {
       createWebviewPanel: (viewType, title, options) => {
@@ -64,6 +64,7 @@ function fakeVscode(signalText, settings = {}) {
         return panel;
       },
       showInformationMessage: async () => {},
+      showErrorMessage: async (msg) => { (vscode.window.errorMessages ||= []).push(msg); },
     },
     commands: { executeCommand: async () => {} },
   };
@@ -91,12 +92,13 @@ test('a signal creates one of our panels, replace reuses and reveals it', async 
   assert.match(vscode.panels[0].webview.html, /day2\.html/, 'content replaced in our panel');
 });
 
-test('bringToFront=false reveals without stealing focus', async () => {
+test('bringToFront=false opens quietly beside the work, never revealed', async () => {
   const vscode = fakeVscode('{"url":"http://x.test/a.html","ts":1}', { bringToFront: false });
   const bridge = createBridge(vscode, { nextNonce: () => 'n' });
   await bridge.showFromSignalFile(SIGNAL, 'test');
-  assert.deepEqual(vscode.panels[0].revealedWith, [undefined, true], 'preserveFocus=true');
+  assert.equal(vscode.panels[0].revealedWith, undefined, 'no reveal at all in quiet mode');
   assert.equal(vscode.panels[0].options.preserveFocus, true);
+  assert.equal(vscode.panels[0].options.viewColumn, vscode.ViewColumn.Beside, 'created beside the active editor');
 });
 
 test('openMode=new accumulates panels; disposed panels are forgotten', async () => {
@@ -467,4 +469,56 @@ test('a signal endsAt pins the timed deadline from the agent clock', async () =>
   });
   await bridge.showFromSignalFile(SIGNAL, 'agent-timed');
   assert.ok(vscode.panels[0].webview.html.includes(`endsAt=${fixed}`), 'agent deadline used verbatim');
+});
+
+test('a restored path panel is rebuilt against the new session port, keeping key', async () => {
+  const vscode = fakeVscode('{"url":"http://x.test/a.html","ts":1}');
+  const bridge = createBridge(vscode, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
+  });
+  const restored = fakePanel('simpleBrowserPush.view', 'day', {});
+  await bridge.adoptRestoredPanel(restored, {
+    url: 'http://127.0.0.1:1/sweep/digest/day.html',
+    title: 'day',
+    path: 'sweep/digest/day.html',
+    kind: 'preview',
+    key: 'demo1',
+  });
+  assert.equal(bridge.panels.has(restored), true);
+  assert.match(restored.webview.html, /127\.0\.0\.1:54321\/sweep\/digest\/day\.html/, 're-pointed at the live port, not the dead saved one');
+  assert.equal(restored._sbp.key, 'demo1', 'panel key survives restore');
+  assert.equal(restored._sbp.kind, 'preview');
+});
+
+test('a restored tutorial panel is rebuilt as tutorial HTML, not a blank preview', async () => {
+  const vscode = fakeVscode('{"url":"http://x.test/a.html","ts":1}');
+  const bridge = createBridge(vscode, { nextNonce: () => 'n' });
+  const restored = fakePanel('simpleBrowserPush.view', 'Demo / Tutorial', {});
+  await bridge.adoptRestoredPanel(restored, { kind: 'tutorial', title: 'Demo / Tutorial' });
+  assert.equal(restored._sbp.kind, 'tutorial');
+  assert.match(restored.webview.html, /preview-push\.json/, 'tutorial content rebuilt');
+  assert.doesNotMatch(restored.webview.html, /about:blank/);
+});
+
+test('a failing push notifies loudly once per signal, not every poll', async () => {
+  const vscode = fakeVscode('{"path":"day.html","title":"day","ts":9}');
+  vscode.workspace.fs.readFile = async () => Buffer.from('{"path":"day.html","title":"day","ts":9}');
+  const bridge = createBridge(vscode, {
+    startServer: async () => { throw new Error('no usable port'); },
+    nextNonce: () => 'n',
+  });
+  await assert.rejects(bridge.showFromSignalFile(SIGNAL, 'poll'), /no usable port/);
+  await assert.rejects(bridge.showFromSignalFile(SIGNAL, 'poll'), /no usable port/);
+  assert.equal((vscode.window.errorMessages || []).length, 1, 'one notification per failing signal key');
+});
+
+test('polling shows a signal exactly once even in openMode=new', async () => {
+  const vscode = fakeVscode('{"url":"http://x.test/poll.html","ts":3}', { openMode: 'new' });
+  vscode.workspace.fs.readFile = async () => Buffer.from('{"url":"http://x.test/poll.html","ts":3}');
+  const bridge = createBridge(vscode, { nextNonce: () => 'n' });
+  const stop = bridge.startPolling(SIGNAL, 20);
+  await new Promise((r) => setTimeout(r, 110)); // several poll ticks, same signal
+  stop();
+  assert.equal(vscode.panels.length, 1, 'repeated polls of one signal open one panel only');
 });

@@ -15,6 +15,19 @@ test('normalizeSignalPath unifies separators and strips ./', () => {
   assert.equal(normalizeSignalPath('  build/signal.json  '), 'build/signal.json');
 });
 
+test('normalizeSignalPath rejects .. segments to the default', () => {
+  const def = normalizeSignalPath('');
+  assert.equal(normalizeSignalPath('../outside.json'), def);
+  assert.equal(normalizeSignalPath('.vscode/../../outside.json'), def);
+  assert.equal(normalizeSignalPath('..\\outside.json'), def);
+});
+
+test('readSettings falls back for a non-array forbiddenPorts', () => {
+  assert.deepEqual(readSettings(fakeVscodeWith({ forbiddenPorts: 5432 })).forbiddenPorts, []);
+  assert.deepEqual(readSettings(fakeVscodeWith({ forbiddenPorts: '8000-8010' })).forbiddenPorts, []);
+  assert.deepEqual(readSettings(fakeVscodeWith({ forbiddenPorts: [5432] })).forbiddenPorts, [5432]);
+});
+
 test('normalizeSignalPath rejects absolute paths to the default', () => {
   const def = normalizeSignalPath('');
   assert.equal(normalizeSignalPath('/etc/passwd'), def);

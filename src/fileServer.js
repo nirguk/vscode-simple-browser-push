@@ -14,6 +14,7 @@ const { readSettings } = require('./config');
 
 function createServerResolver(vscode, { startServer, nextNonce }) {
   let serverBaseUrl = null; // memoized promise<string> once started
+  let startedServer = null; // the listening server, for closeServer()
 
   async function readWorkspaceFile(relPath) {
     if (relPath === REPORT_PATH) return Buffer.from(buildExampleReportHtml());
@@ -25,7 +26,12 @@ function createServerResolver(vscode, { startServer, nextNonce }) {
     if (!folders || folders.length === 0) return null;
     try {
       const root = folders[0].uri.fsPath;
-      if (root && fs.existsSync(root)) {
+      // Scheme gate: only a genuine file: workspace may take the local
+      // branch. A remote (SSH/container) folder whose path happens to
+      // also exist on this machine must be read through the VS Code API,
+      // never from the local disk — otherwise the wrong machine's file
+      // (or a 404 for a file that exists only remotely) is served.
+      if (folders[0].uri.scheme === 'file' && root && fs.existsSync(root)) {
         // Local workspace: canonical containment with realpath, so a
         // symlink inside the workspace cannot smuggle outside files
         // to the loopback server.
@@ -67,7 +73,7 @@ function createServerResolver(vscode, { startServer, nextNonce }) {
         startServer ||
         (() => startPreviewServer(readWorkspaceFile, { forbiddenPorts: settingsAtStart.forbiddenPorts }));
       const started = start()
-        .then(({ baseUrl }) => baseUrl)
+        .then(({ server, baseUrl }) => { startedServer = server || null; return baseUrl; })
         .catch((err) => {
           if (serverBaseUrl === started) serverBaseUrl = null;
           throw err;
@@ -77,7 +83,21 @@ function createServerResolver(vscode, { startServer, nextNonce }) {
     return serverBaseUrl;
   }
 
-  return { ensureServerUrl };
+  return {
+    ensureServerUrl,
+    // Exposed for tests (and lifecycle completeness): the workspace
+    // reader itself, and closing the memoized server if one started.
+    readWorkspaceFile,
+    closeServer() {
+      if (startedServer) {
+        const s = startedServer;
+        startedServer = null;
+        serverBaseUrl = null;
+        return new Promise((resolve) => s.close(() => resolve()));
+      }
+      return Promise.resolve();
+    },
+  };
 }
 
 module.exports = { createServerResolver };

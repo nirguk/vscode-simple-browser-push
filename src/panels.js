@@ -22,7 +22,7 @@ function createPanelManager(vscode, { nextNonce, onMessage }) {
     const current = { ...initial }; // {url, title}
     let customHtml = html; // tutorial page: direct HTML, no iframe
     const render = () => {
-      panel.webview.html = customHtml || buildPanelHtml({ ...current, nonce: nextNonce() });
+      panel.webview.html = customHtml || buildPanelHtml({ ...current, key, kind, nonce: nextNonce() });
     };
     panel.webview.onDidReceiveMessage(async (msg) => {
       if (!msg || typeof msg.act !== 'string') return;
@@ -59,22 +59,35 @@ function createPanelManager(vscode, { nextNonce, onMessage }) {
 
   // Create a new tracked panel. `html` (direct page, e.g. tutorial) wins
   // over the iframe-wrapped `url` until the first setContent.
-  function create({ title, url = '', html = null, kind = 'preview', key = null, bringToFront = true }) {
+  function create({ title, url = '', html = null, kind = 'preview', key = null, path: relPath = null, bringToFront = true }) {
     const panel = vscode.window.createWebviewPanel(VIEW_TYPE, title, {
-      viewColumn: vscode.ViewColumn.Active,
+      viewColumn: bringToFront ? vscode.ViewColumn.Active : vscode.ViewColumn.Beside,
       preserveFocus: !bringToFront,
     }, { enableScripts: true, retainContextWhenHidden: true });
-    const entry = wire(panel, { url, title }, { html, kind, key });
-    panel.reveal(undefined, !bringToFront);
+    const entry = wire(panel, { url, title, path: relPath }, { html, kind, key });
+    // bringToFront:false means "open quietly beside the work": creating
+    // in the Beside column with preserveFocus is enough — revealing
+    // would still cover the active editor, so we skip it entirely.
+    if (bringToFront) panel.reveal(undefined, false);
     return entry;
   }
 
   // Serializer entry point after a window reload — VS Code only calls this
-  // for panels of our viewType, so adoption is safe by construction.
+  // for panels of our viewType, so adoption can never claim anyone else's
+  // panel. `state` here is the *rebuilt* initial content prepared by the
+  // bridge (bridge.js adoptRestoredPanel): a `path` preview rebuilt
+  // against this session's server port, a tutorial rebuilt as fresh
+  // HTML, or — for state saved by older versions — the legacy saved URL
+  // adopted as-is.
   function adoptRestored(panel, state) {
-    const url = state && typeof state.url === 'string' ? state.url : 'about:blank';
-    const title = state && typeof state.title === 'string' ? state.title : 'Preview';
-    return wire(panel, { url, title });
+    const s = state && typeof state === 'object' ? state : {};
+    const url = typeof s.url === 'string' ? s.url : 'about:blank';
+    const title = typeof s.title === 'string' ? s.title : 'Preview';
+    return wire(panel, { url, title, path: typeof s.path === 'string' ? s.path : null }, {
+      html: typeof s.html === 'string' ? s.html : null,
+      kind: typeof s.kind === 'string' ? s.kind : 'preview',
+      key: typeof s.key === 'string' ? s.key : null,
+    });
   }
 
   function mostRecentPreview() {
@@ -94,7 +107,10 @@ function createPanelManager(vscode, { nextNonce, onMessage }) {
   }
 
   function reveal(entry, bringToFront) {
-    entry.panel.reveal(undefined, !bringToFront);
+    // Quiet mode (bringToFront:false) must not cover the active editor:
+    // a reveal with preserveFocus still switches the visible column.
+    if (!bringToFront) return;
+    entry.panel.reveal(undefined, false);
   }
 
   return {

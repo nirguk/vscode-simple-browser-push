@@ -27,6 +27,20 @@ function createSignalIntake(vscode, { stateStore, onSignal, activationRetryDelay
     lastShownKey = (stateStore && stateStore.get(STATE_KEY)) || '';
   } catch (_) { /* in-memory only */ }
   let debounce = null;
+  // One loud notification per failing signal key: a polled push otherwise
+  // retries every POLL_MS and would spam (or, logging only, fail silently
+  // where the README promises "loudly").
+  const notifiedFailureKeys = new Set();
+  function notifyPushFailure(key, err) {
+    console.error(`[simple-browser-push] push failed: ${err && err.message ? err.message : err}`);
+    if (notifiedFailureKeys.has(key)) return;
+    notifiedFailureKeys.add(key);
+    if (vscode.window && typeof vscode.window.showErrorMessage === 'function') {
+      Promise.resolve(vscode.window.showErrorMessage(
+        `Simple Browser Push: failed to show preview — ${err && err.message ? err.message : err}`
+      )).catch(() => {});
+    }
+  }
 
   const firstFolderUri = () => {
     const folders = vscode.workspace.workspaceFolders;
@@ -88,6 +102,7 @@ function createSignalIntake(vscode, { stateStore, onSignal, activationRetryDelay
       result = await onSignal(read.signal, reason);
     } catch (err) {
       rollbackSignal(read.key);
+      notifyPushFailure(read.key, err);
       throw err;
     }
     commitSignal(read.key);
