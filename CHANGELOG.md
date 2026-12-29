@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+- Fix: the tutorial panel is never a push target. Replace mode now reuses
+  only preview panels, so a push from the demo no longer navigates the
+  tutorial away. Signals may carry a per-push `"openMode"` override;
+  the tutorial's write-signal button uses `"new"`.
+
+
 ## 0.3.0
 
 - Panels are ours now: tracked by object identity under our own view type.

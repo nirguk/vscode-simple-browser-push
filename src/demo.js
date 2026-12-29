@@ -65,8 +65,8 @@ only exists in integrated terminals. This extension closes that gap with one tin
   <button data-act="open-settings" class="ghost">Open settings</button>
 </div>
 <p class="small">Button 1 writes <code>.vscode/preview-push.json</code> into this workspace and then does nothing:
-within ~1.5 s the poller finds it and the example report opens in a panel owned by this
-extension. Buttons 2–3 call the same display path directly. Watch the status bar —
+within ~1.5 s the poller finds it and the example report opens in its own new panel —
+this tutorial stays exactly where it is (pushes never replace it). Buttons 2–3 call the same display path directly. Watch the status bar —
 the eye-icon item shows the ephemeral port chosen for serving.</p>
 
 <h2>The whole mechanism</h2>

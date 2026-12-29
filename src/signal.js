@@ -10,6 +10,9 @@
 //
 //   { "url": "https://example.com/page.html", ... }   // legacy: opened as-is
 //
+// Either form may carry "openMode": "new" | "replace" as a per-push
+// override of the setting (anything else is ignored).
+//
 // parseSignal returns null for anything unusable (half-written file,
 // missing/non-http(s) URL) so the caller can simply ignore that write —
 // the next write will be parsed afresh.
@@ -37,6 +40,9 @@ function parseSignal(text) {
     return {
       path: relPath,
       title: title || relPath,
+      // Optional per-push override of the openMode setting. Anything
+      // unrecognized is dropped — settings remain the authority.
+      openMode: data.openMode === 'new' || data.openMode === 'replace' ? data.openMode : undefined,
       // Dedupe identity: the same write must not re-open the browser tab.
       key: `${data.ts ?? ''}|path:${relPath}`,
     };
@@ -56,6 +62,7 @@ function parseSignal(text) {
   return {
     url: data.url,
     title: title || parsed.pathname,
+    openMode: data.openMode === 'new' || data.openMode === 'replace' ? data.openMode : undefined,
     key: `${data.ts ?? ''}|${data.url}`,
   };
 }

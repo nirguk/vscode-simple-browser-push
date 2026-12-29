@@ -40,3 +40,9 @@ test('rejects absolute and traversing paths', () => {
   assert.equal(parseSignal('{"path":"../secret.html"}'), null);
   assert.equal(parseSignal('{"path":"a/../../b.html"}'), null);
 });
+
+test('openMode override is accepted when valid, ignored otherwise', () => {
+  assert.equal(parseSignal('{"path":"a.html","openMode":"new"}').openMode, 'new');
+  assert.equal(parseSignal('{"path":"a.html","openMode":"sideways"}').openMode, undefined);
+  assert.equal(parseSignal('{"path":"a.html"}').openMode, undefined);
+});

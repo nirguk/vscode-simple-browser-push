@@ -219,6 +219,28 @@ test('tutorial buttons: write-signal writes a real signal file; demo-report push
   assert.equal(parsed.path, 'demo/report.html');
 
   await vscode.panels[0]._msgCb({ act: 'demo-report' });
-  assert.equal(vscode.panels.length, 1, 'replace mode reuses the tutorial panel');
-  assert.match(vscode.panels[0].webview.html, /demo\/report\.html/);
+  assert.equal(vscode.panels.length, 2, 'push opens its own panel; tutorial preserved');
+  assert.match(vscode.panels[0].webview.html, /write-signal/, 'tutorial panel untouched');
+  assert.match(vscode.panels[1].webview.html, /demo\/report\.html/);
+});
+
+test('REGRESSION (0.3.1): a replace-mode push never navigates the tutorial away', async () => {
+  let text = '{"path":"demo/report.html","ts":1}';
+  const vscode = fakeVscode(text);
+  vscode.workspace.fs.readFile = async () => Buffer.from(text);
+  const bridge = createBridge(vscode, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
+  });
+  await bridge.showTutorial('test');
+  const tutorialHtml = vscode.panels[0].webview.html;
+  // Default openMode is replace — and the tutorial is the most recent panel.
+  await bridge.showFromSignalFile(SIGNAL, 'push');
+  assert.equal(vscode.panels.length, 2, 'preview got its own panel');
+  assert.equal(vscode.panels[0].webview.html, tutorialHtml, 'tutorial untouched');
+  // A second push replaces the PREVIEW panel, still not the tutorial.
+  text = '{"path":"demo/report.html","ts":2}';
+  await bridge.showFromSignalFile(SIGNAL, 'push2');
+  assert.equal(vscode.panels.length, 2);
+  assert.equal(vscode.panels[0].webview.html, tutorialHtml);
 });

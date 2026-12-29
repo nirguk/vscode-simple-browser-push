@@ -112,6 +112,9 @@ function createBridge(vscode, deps = {}) {
     panels.add(panel);
     const entry = {
       panel,
+      // 'preview' panels are push targets; 'tutorial' panels never are —
+      // a replace-mode push must not navigate the demo away (0.3.1 fix).
+      kind: opts.kind || 'preview',
       setContent: (next) => { Object.assign(current, next); customHtml = null; render(); },
     };
     panel._sbp = entry;
@@ -119,9 +122,11 @@ function createBridge(vscode, deps = {}) {
     return entry;
   }
 
-  function mostRecentPanel() {
+  function mostRecentPreviewPanel() {
     let last;
-    for (const panel of panels) last = panel;
+    for (const panel of panels) {
+      if (panel._sbp && panel._sbp.kind === 'preview') last = panel;
+    }
     return last;
   }
 
@@ -156,7 +161,8 @@ function createBridge(vscode, deps = {}) {
     return showTarget(
       signal.path ? { path: signal.path } : { url: signal.url },
       signal.title,
-      reason
+      reason,
+      { forceMode: signal.openMode }
     );
   }
 
@@ -171,7 +177,7 @@ function createBridge(vscode, deps = {}) {
     const openMode = opts.forceMode || setting('openMode', 'replace');
 
     let entry;
-    const existing = openMode === 'new' ? undefined : mostRecentPanel();
+    const existing = openMode === 'new' ? undefined : mostRecentPreviewPanel();
     if (existing && existing._sbp) {
       entry = existing._sbp;
       entry.setContent({ url, title });
@@ -205,7 +211,7 @@ function createBridge(vscode, deps = {}) {
       viewColumn: vscode.ViewColumn.Active,
       preserveFocus: !bringToFront,
     }, { enableScripts: true, retainContextWhenHidden: true });
-    wirePanel(panel, { url: '', title: 'Demo / Tutorial' }, { html: buildTutorialHtml(nextNonce()) });
+    wirePanel(panel, { url: '', title: 'Demo / Tutorial' }, { html: buildTutorialHtml(nextNonce()), kind: 'tutorial' });
     panel.reveal(undefined, !bringToFront);
     console.log(`[simple-browser-push] ${reason}: tutorial panel opened`);
     return { shown: true, url: TUTORIAL_PATH };
@@ -221,6 +227,7 @@ function createBridge(vscode, deps = {}) {
     const payload = JSON.stringify({
       path: REPORT_PATH,
       title: 'Example report (pushed by tutorial button)',
+      openMode: 'new',
       ts: Date.now(),
     }, null, 2);
     await vscode.workspace.fs.writeFile(uri, Buffer.from(payload));
