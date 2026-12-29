@@ -14,3 +14,6 @@ coverage/**
 CHANGELOG.md
 # Agent demo driver (repo-only, not runtime)
 demo/**
+
+# Agent operating docs (repo-only, not runtime)
+AGENTS.md
