@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/icon-512.png" width="160" alt="Simple Browser Push icon: a browser card with an amber title bar"></p>
+<p align="center"><img src="assets/zero-touch-512.png" width="220" alt="Simple Browser Push artwork: a robot signalling zero-touch, with an arrow to an eye"></p>
 
 # Simple Browser Push for VS Code
 

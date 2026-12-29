@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1
+
+- Branding: robot/eye artwork brought down to a practical 512 px web size
+  for the README/listing (1024 px master kept repo-only); extension icon
+  redrawn as bold ZT letters in the artwork's colours on a navy tile,
+  legible at UI sizes. Manifest icon remains the required 128×128 PNG.
+
+
 ## 0.7.0
 
 - Agent discoverability: **Copy Agent Instructions** command (palette +
