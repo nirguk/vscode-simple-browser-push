@@ -23,13 +23,13 @@ function readSettings(vscode) {
   };
 
   const openMode = get('openMode', 'replace');
-  const activationMode = get('activationMode', 'show-once');
+  const activationMode = get('activationMode', 'restore');
 
   return {
     signalPath: normalizeSignalPath(get('signalPath', DEFAULT_SIGNAL_PATH)),
     openMode: openMode === 'new' ? 'new' : 'replace',
     bringToFront: get('bringToFront', true) !== false,
-    activationMode: activationMode === 'restore' ? 'restore' : 'show-once',
+    activationMode: activationMode === 'show-once' ? 'show-once' : 'restore',
     forbiddenPorts: get('forbiddenPorts', []),
   };
 }

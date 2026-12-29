@@ -25,7 +25,7 @@ test('normalizeSignalPath rejects absolute paths to the default', () => {
 test('readSettings validates enums and defaults forbiddenPorts', () => {
   const s = readSettings(fakeVscodeWith({ openMode: 'sideways', activationMode: 'whatever', bringToFront: false }));
   assert.equal(s.openMode, 'replace');
-  assert.equal(s.activationMode, 'show-once');
+  assert.equal(s.activationMode, 'restore');
   assert.equal(s.bringToFront, false);
   assert.deepEqual(s.forbiddenPorts, []);
 });

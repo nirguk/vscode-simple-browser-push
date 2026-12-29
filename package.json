@@ -2,7 +2,7 @@
   "name": "simple-browser-push",
   "displayName": "Simple Browser Push",
   "description": "Zero-touch preview: an agent or script writes a signal file, and the page opens in a tracked panel the extension owns \u2014 served by the extension itself. No clicks, no port forwarding.",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "publisher": "nirguk",
   "author": {
     "name": "nirguk",
@@ -93,7 +93,7 @@
             "restore",
             "show-once"
           ],
-          "default": "show-once",
+          "default": "restore",
           "description": "restore: the signal file is state \u2014 show the waiting signal on every activation until replaced or cleared. show-once: each distinct signal shows exactly once (persisted dedupe). Per-user philosophy; agents manage the state itself."
         }
       }
