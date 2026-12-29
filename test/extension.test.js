@@ -276,3 +276,20 @@ test('orchestration: 1·2·3 open together; +3s repushes Report 2 to front, +6s 
   await flush();
   assert.deepEqual(vscode.panels[0].revealedWith, [undefined, false], 'Report 1 brought to front at +6s');
 });
+
+test('REGRESSION (0.4.1): a never-dismissed toast must not stall a sequence', async () => {
+  const vscode = fakeVscode('{"url":"http://x.test/unused.html","ts":0}');
+  vscode.window.showInformationMessage = () => new Promise(() => {}); // never dismissed
+  const bridge = createBridge(vscode, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
+    setTimeoutImpl: () => 0,
+    clearTimeoutImpl: () => {},
+  });
+  const result = await Promise.race([
+    bridge.runDemoSequence(),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('sequence stalled on toast')), 2000)),
+  ]);
+  assert.equal(result.shown, true);
+  assert.equal(vscode.panels.length, 3, 'all three reports opened despite pending toast');
+});

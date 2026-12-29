@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1
+
+- Fix: the "Preview pushed" toast is no longer awaited. Its promise only
+  resolves on dismissal, which stalled the orchestration sequence after
+  Report 1 (proven live). Regression test: a never-dismissed toast cannot
+  block a sequence.
+
+
 ## 0.4.0
 
 - Orchestration demo (tutorial button 4): Reports 1-2-3 open simultaneously

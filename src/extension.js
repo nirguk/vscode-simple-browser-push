@@ -210,7 +210,10 @@ function createBridge(vscode, deps = {}) {
 
     console.log(`[simple-browser-push] ${reason}: showing ${url} (${openMode})`);
     if (deps.onShow) deps.onShow(url);
-    await vscode.window.showInformationMessage(`Preview pushed: ${title}`);
+    // Fire-and-forget: showInformationMessage only resolves once the user
+    // dismisses the toast — awaiting it stalls orchestrated sequences
+    // (proven live, 0.4.0: Report 2 waited for Report 1's toast).
+    Promise.resolve(vscode.window.showInformationMessage(`Preview pushed: ${title}`)).catch(() => {});
     return { shown: true, url };
   }
 
