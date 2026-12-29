@@ -336,3 +336,34 @@ test('REGRESSION (0.4.3): persisted dedupe survives a simulated reload', async (
   assert.equal(again.reason, 'duplicate', 'stale signal must not resurrect');
   assert.equal(after.panels.length, 0, 'no panel recreated after reload');
 });
+
+test('activationMode=restore re-shows on activation; show-once does not', async () => {
+  const signal = '{"path":"demo/report.html","title":"Example report (pushed by tutorial button)","ts":42}';
+  const store = new Map([['lastShownSignalKey', '42|path:demo/report.html']]);
+  const stateStore = { get: (k) => store.get(k), set: (k, v) => store.set(k, v) };
+  const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 60)); };
+
+  // show-once: persisted key suppresses the stale signal after reload.
+  const once = fakeVscode(signal, { activationMode: 'show-once' });
+  const b1 = createBridge(once, { startServer: async () => ({ baseUrl: 'http://127.0.0.1:1' }), nextNonce: () => 'n', stateStore });
+  b1.prepareActivation(SIGNAL);
+  await flush();
+  assert.equal(once.panels.length, 0, 'show-once: no resurrection');
+
+  // restore: activation forgets the key and the waiting signal shows.
+  const restore = fakeVscode(signal, { activationMode: 'restore' });
+  const b2 = createBridge(restore, { startServer: async () => ({ baseUrl: 'http://127.0.0.1:1' }), nextNonce: () => 'n', stateStore });
+  b2.prepareActivation(SIGNAL);
+  await flush();
+  assert.equal(restore.panels.length, 1, 'restore: waiting signal shows on activation');
+});
+
+test('clearSignal deletes the waiting signal file', async () => {
+  const vscode = fakeVscode('{"path":"demo/report.html","ts":1}');
+  let deleted = null;
+  vscode.workspace.fs.delete = async (uri) => { deleted = uri; };
+  const bridge = createBridge(vscode, {});
+  const result = await bridge.clearSignal(SIGNAL);
+  assert.equal(result.cleared, true);
+  assert.ok(deleted.fsPath.endsWith('preview-push.json'));
+});

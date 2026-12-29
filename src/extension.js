@@ -118,6 +118,9 @@ function createBridge(vscode, deps = {}) {
         await showTutorial('demo');
       } else if (msg.act === 'write-signal') {
         await writeDemoSignal();
+      } else if (msg.act === 'clear-signal') {
+        await clearSignal(signalPathSetting(vscode));
+        await vscode.window.showInformationMessage('Preview signal cleared — nothing waiting to restore.');
       } else if (msg.act === 'open-settings') {
         await vscode.commands.executeCommand('workbench.action.openSettings', '@ext:nirguk.simple-browser-push');
       }
@@ -303,6 +306,36 @@ function createBridge(vscode, deps = {}) {
     return { shown: true, url: REPORT_PATH };
   }
 
+  // Activation-time behaviour, by philosophy (setting activationMode):
+  //  - "restore": the signal file is STATE ("show this until replaced").
+  //    Forget the dedupe memory so the waiting signal shows on every
+  //    activation. Clearing state is the agent's/user's job: overwrite the
+  //    signal with the next push, or delete the file (clearSignal).
+  //  - "show-once": the signal is an EVENT. Persisted dedupe means a signal
+  //    already shown in a previous session never resurrects; a never-shown
+  //    signal (written while the window was closed) still shows.
+  function prepareActivation(signalPath) {
+    if (setting('activationMode', 'show-once') === 'restore') {
+      lastShownKey = '';
+    }
+    schedule(signalPath, 'activation');
+  }
+
+  // State management: remove the waiting signal file, if present. In
+  // restore mode this is the dismissal path — after it, reloads have
+  // nothing to restore.
+  async function clearSignal(signalPath) {
+    const folders = vscode.workspace.workspaceFolders;
+    if (!folders || folders.length === 0) return { cleared: false };
+    const uri = vscode.Uri.joinPath(folders[0].uri, ...signalPath.split(path.sep));
+    try {
+      await vscode.workspace.fs.delete(uri, { useTrash: false });
+      return { cleared: true };
+    } catch (_) {
+      return { cleared: false };
+    }
+  }
+
   function schedule(signalPath, reason) {
     if (debounce) clearTimeout(debounce);
     debounce = setTimeout(() => {
@@ -322,6 +355,8 @@ function createBridge(vscode, deps = {}) {
     showTarget,
     showTutorial,
     runDemoSequence,
+    prepareActivation,
+    clearSignal,
     writeDemoSignal,
     schedule,
     startPolling,
@@ -368,7 +403,7 @@ function activate(context) {
   if (folders && folders.length > 0) {
     const relative = signalPathSetting(vscode);
     context.subscriptions.push({ dispose: bridge.startPolling(relative) });
-    bridge.schedule(relative, 'activation');
+    bridge.prepareActivation(relative);
   }
 
   context.subscriptions.push(

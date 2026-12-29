@@ -64,6 +64,7 @@ only exists in integrated terminals. This extension closes that gap with one tin
   <button data-act="demo-new" class="ghost">3 · Same, but force a new panel</button>
   <button data-act="demo-sequence" class="ghost">4 · Orchestration: reports 1·2·3, repush-to-front on a timer</button>
   <button data-act="open-settings" class="ghost">Open settings</button>
+  <button data-act="clear-signal" class="ghost">Clear waiting signal (dismiss state)</button>
 </div>
 <p class="small"><b>Button 4 timeline:</b> three differently themed reports open at once, each with a live
 countdown in the page (Report 3: 3→0, Report 2: 6→0, Report 1: 9→0). The extension is the
@@ -91,12 +92,29 @@ signal, and the morning digest is simply <em>there</em> when you open VS Code.</
 <div class="card"><b>Generated charts &amp; snapshots</b> — data scripts emit SVG/HTML pages; the agent pushes each one as it is made.</div>
 <div class="card"><b>Docs &amp; prototypes</b> — demos like this tutorial panel: presentational pages delivered by tooling, no server wrangling.</div>
 
+<h2>State vs. events — pick your philosophy</h2>
+<p>The signal file can mean two things, and <code>simpleBrowserPush.activationMode</code> chooses which:</p>
+<ul>
+  <li><b><code>restore</code> (state):</b> the file declares “show this until replaced.” Every window
+  activation re-shows the waiting signal — close VS Code, come back, your preview is there.
+  State hygiene is then the agent's job: each push overwrites the single slot, and deleting the
+  file (the <b>Clear waiting signal</b> button above, or <code>rm .vscode/preview-push.json</code>)
+  is the dismissal. Nothing stale survives once the agent clears it.</li>
+  <li><b><code>show-once</code> (event):</b> each distinct signal shows exactly once, ever — dedupe memory
+  persists across reloads, so a shown signal never resurrects. A signal written while the window
+  was closed still shows on next activation (never-shown is not stale).</li>
+</ul>
+<p class="small">Per-push, a signal may also carry <code>"openMode": "new" | "replace"</code> to override
+the panel mode for that push only. The mode setting itself is the user's call — agents write state,
+users choose philosophy.</p>
+
 <h2>Settings worth knowing</h2>
 <ul>
   <li><code>simpleBrowserPush.openMode</code> — <code>replace</code> (reuse our most recent panel, bring it to front) or <code>new</code> (a panel per push).</li>
   <li><code>simpleBrowserPush.bringToFront</code> — whether a push steals focus or opens quietly beside your code.</li>
   <li><code>simpleBrowserPush.forbiddenPorts</code> — ports/ranges the built-in server must never take, e.g. <code>[5432, "8000-8010"]</code>.</li>
   <li><code>simpleBrowserPush.signalPath</code> — relocate the signal file per project.</li>
+  <li><code>simpleBrowserPush.activationMode</code> — <code>restore</code> (state) or <code>show-once</code> (event); see above.</li>
 </ul>
 
 <h2>Safety, in one paragraph</h2>

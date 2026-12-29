@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- `simpleBrowserPush.activationMode`: `restore` (signal file is state —
+  waiting signal re-shown on activation until replaced/cleared) or
+  `show-once` (default; each distinct signal shows exactly once, dedupe
+  persisted). State lifecycle is the agent's: overwrite per push, delete
+  to dismiss (`clearSignal`, tutorial button, or removing the file).
+- Signals may carry a per-push `"openMode"` override.
+
+
 ## 0.4.3
 
 - Fix: stale signals no longer resurrect on window reload. The dedupe key

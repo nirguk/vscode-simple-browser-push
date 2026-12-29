@@ -79,6 +79,7 @@ printf '{"path":"build/report.html","ts":%s}\n' "$(date +%s)" \
 | `simpleBrowserPush.signalPath`   | `.vscode/preview-push.json`| Workspace-relative signal file|
 | `simpleBrowserPush.openMode`     | `"replace"`                | `replace`: reuse our most recent panel. `new`: a fresh panel per push |
 | `simpleBrowserPush.bringToFront` | `true`                     | Bring the pushed panel to front/focus it; `false` opens quietly beside your work |
+| `simpleBrowserPush.activationMode` | `"show-once"`              | `restore` (signal = state, re-shown on activation until replaced/cleared) or `show-once` (signal = event, shown exactly once) |
 | `simpleBrowserPush.forbiddenPorts` | `[]`                       | Ports/ranges (e.g. `[5432, "8000-8010"]`) the server must never take, even if free |
 
 Command: **Simple Browser Push: Show Last Pushed Preview** re-opens the most
@@ -99,6 +100,26 @@ Three ways in, in order of discoverability:
 
 On the Marketplace *web* page the listing is read-only by design — settings
 affordances exist in the VS Code client, which is where they matter.
+
+### State vs. events (`activationMode`)
+
+The signal file has one slot, and its lifecycle is agent-managed: each push
+overwrites it, and deleting it is the dismissal (tutorial button “Clear
+waiting signal”, or `rm .vscode/preview-push.json`). What varies is what
+activation means, and that is the user's setting, not the agent's:
+
+- **`restore`** — the signal is *state*: “show this until replaced.” It is
+  re-shown on every window activation/ reload, so your preview context
+  survives restarts. Hygiene: the agent replaces the slot per push and
+  clears it when the preview is done; nothing stale survives a clear.
+- **`show-once`** *(default)* — the signal is an *event*: each distinct
+  signal shows exactly once (dedupe persists across reloads). A signal
+  written while the window was closed still shows on next activation —
+  never-shown is not stale. Use this when a closed preview should stay
+  closed.
+
+Per-push, a signal may also carry `"openMode": "new" | "replace"` to
+override panel mode for that push only.
 
 ### Forbidden ports
 
