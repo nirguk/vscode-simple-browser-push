@@ -7,8 +7,13 @@
 //
 // Fix, in one idea: the agent writes a tiny signal file into the workspace
 // (default .vscode/preview-push.json, schema in src/signal.js); this
-// extension watches that file and opens the URL in VS Code's built-in
-// Simple Browser. No clicks, no focus tricks, no server of its own.
+// extension notices it and opens the URL in VS Code's built-in Simple
+// Browser. No clicks, no focus tricks, no server of its own.
+//
+// "Notices" is polling, deliberately: this is a UI extension, and UI
+// extensions do not reliably receive FileSystemWatcher events for remote
+// workspaces (proven live 2026-12-29: watcher silent, reads fine). A 1.5s
+// poll of a ~100-byte file is cheap, and dedupe makes repeats free.
 //
 // The VS Code-facing half is deliberately thin and dependency-injected
 // (createBridge) so the whole flow is testable with a fake `vscode` module
@@ -71,7 +76,19 @@ function createBridge(vscode) {
     }, DEBOUNCE_MS);
   }
 
-  return { showFromSignalFile, schedule, reset: () => { lastShownKey = ''; } };
+  function startPolling(signalPath, intervalMs = 1500) {
+    const timer = setInterval(() => {
+      showFromSignalFile(signalPath, 'poll').catch(() => {});
+    }, intervalMs);
+    return () => clearInterval(timer);
+  }
+
+  return {
+    showFromSignalFile,
+    schedule,
+    startPolling,
+    reset: () => { lastShownKey = ''; },
+  };
 }
 
 function signalPathSetting(vscode) {
@@ -87,12 +104,8 @@ function activate(context) {
   const folders = vscode.workspace.workspaceFolders;
   if (folders && folders.length > 0) {
     const relative = signalPathSetting(vscode);
-    const watcher = vscode.workspace.createFileSystemWatcher(
-      new vscode.RelativePattern(folders[0].uri, relative)
-    );
-    watcher.onDidCreate(() => bridge.schedule(relative, 'signal-created'));
-    watcher.onDidChange(() => bridge.schedule(relative, 'signal-changed'));
-    context.subscriptions.push(watcher);
+    const stopPolling = bridge.startPolling(relative);
+    context.subscriptions.push({ dispose: stopPolling });
     // Honour a signal an agent wrote before this window opened.
     bridge.schedule(relative, 'activation');
   }

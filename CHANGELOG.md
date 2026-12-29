@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1
+
+- Poll the signal file every 1.5 s instead of watching it. UI extensions do
+  not reliably receive FileSystemWatcher events for remote workspaces
+  (proven live against a devcontainer window, 2026-12-29); reads are cheap
+  and deduped. Adds a polling test to the suite (now 8 tests).
+
+# Changelog
+
 ## 0.1.0 — initial release
 
 - Watch a workspace signal file (default `.vscode/preview-push.json`) and

@@ -2,7 +2,7 @@
   "name": "simple-browser-push",
   "displayName": "Simple Browser Push",
   "description": "Zero-touch preview: an agent or script writes a signal file, and the URL opens in VS Code's built-in Simple Browser. No clicks.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "nirguk",
   "author": {
     "name": "nirguk",

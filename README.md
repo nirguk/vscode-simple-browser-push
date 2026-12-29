@@ -1,8 +1,8 @@
 # Simple Browser Push for VS Code
 
 **Zero-touch preview for agent-written output.** Your coding agent or script
-writes one tiny JSON file into the workspace; this extension sees it and
-opens the URL in VS Code's built-in Simple Browser — formatted output on
+writes one tiny JSON file into the workspace; this extension polls for it
+and opens the URL in VS Code's built-in Simple Browser — formatted output on
 screen, no clicks, no focus juggling, no server of its own.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -19,7 +19,7 @@ from a user gesture on an already-open file.
 This extension is the missing trigger, in ~150 lines:
 
 ```
-agent renders output ──► writes .vscode/preview-push.json ──► extension watches it
+agent renders output ──► writes .vscode/preview-push.json ──► extension polls it (1.5s)
                                                                 │
                                         simpleBrowser.show(url) ▼
                                           formatted page in your editor
@@ -86,7 +86,7 @@ Runs as a UI extension, so Simple Browser (a UI-side built-in) is always
 available to it.
 
 ```bash
-npm test          # node --test: signal parsing + fake-vscode end-to-end logic
+npm test          # node --test: signal parsing + fake-vscode end-to-end logic (incl. polling)
 npm run package   # vsce package → .vsix
 ```
 

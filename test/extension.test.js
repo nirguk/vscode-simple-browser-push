@@ -80,3 +80,19 @@ test('schedule() debounces bursts of writes into one read', async () => {
   assert.equal(reads, 1);
   assert.equal(vscode.calls.length, 1);
 });
+
+test('startPolling notices a newly written signal without any command', async () => {
+  let text = '{"url":"http://localhost:1/first.html","ts":1}';
+  const vscode = fakeVscode(text);
+  vscode.workspace.fs.readFile = async () => Buffer.from(text);
+  const bridge = createBridge(vscode);
+  const stop = bridge.startPolling('.vscode/preview-push.json', 20);
+  await new Promise((r) => setTimeout(r, 70)); // first signal picked up by poll
+  text = '{"url":"http://localhost:1/second.html","ts":2}';
+  await new Promise((r) => setTimeout(r, 70)); // agent writes again — no command run
+  stop();
+  assert.deepEqual(
+    vscode.calls.map((c) => c[1]),
+    ['http://localhost:1/first.html', 'http://localhost:1/second.html']
+  );
+});
