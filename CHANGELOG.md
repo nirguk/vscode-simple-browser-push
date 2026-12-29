@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Orchestration demo (tutorial button 4): Reports 1-2-3 open simultaneously
+  in differently themed, keyed panels with live in-page countdowns
+  (9 s / 6 s / 3 s). The extension conductor repushes Report 2 to the front
+  at +3 s and Report 1 at +6 s. Signals/pushes may address a panel by key.
+
+
 ## 0.3.1
 
 - Fix: the tutorial panel is never a push target. Replace mode now reuses

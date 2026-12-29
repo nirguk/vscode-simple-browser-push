@@ -244,3 +244,35 @@ test('REGRESSION (0.3.1): a replace-mode push never navigates the tutorial away'
   assert.equal(vscode.panels.length, 2);
   assert.equal(vscode.panels[0].webview.html, tutorialHtml);
 });
+
+test('orchestration: 1·2·3 open together; +3s repushes Report 2 to front, +6s Report 1', async () => {
+  const timers = [];
+  const vscode = fakeVscode('{"url":"http://x.test/unused.html","ts":0}');
+  const bridge = createBridge(vscode, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
+    setTimeoutImpl: (cb, ms) => { const handle = { cb, ms }; timers.push(handle); return handle; },
+    clearTimeoutImpl: () => {},
+  });
+
+  await bridge.runDemoSequence();
+  assert.equal(vscode.panels.length, 3, 'three reports simultaneously');
+  assert.deepEqual(vscode.panels.map((p) => p.title), ['Report 1', 'Report 2', 'Report 3']);
+  assert.match(vscode.panels[0].webview.html, /demo\/report1\.html/);
+  assert.match(vscode.panels[2].webview.html, /demo\/report3\.html/);
+
+  const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
+  assert.equal(timers[0].ms, 3000);
+  vscode.panels.forEach((p) => { p.revealedWith = undefined; });
+  timers[0].cb();
+  await flush();
+  assert.equal(vscode.panels.length, 3, 'repush reuses the keyed panel');
+  assert.deepEqual(vscode.panels[1].revealedWith, [undefined, false], 'Report 2 brought to front at +3s');
+  assert.equal(vscode.panels[0].revealedWith, undefined, 'Report 1 not yet');
+
+  assert.equal(timers[1].ms, 6000);
+  vscode.panels.forEach((p) => { p.revealedWith = undefined; });
+  timers[1].cb();
+  await flush();
+  assert.deepEqual(vscode.panels[0].revealedWith, [undefined, false], 'Report 1 brought to front at +6s');
+});

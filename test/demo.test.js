@@ -18,3 +18,16 @@ test('example report is a presentational page at the demo path', () => {
   assert.match(html, /<svg/);
   assert.match(html, /<table/);
 });
+
+const { buildTimedReportHtml, TIMED_REPORTS } = require('../src/demo');
+
+test('timed reports carry 9/6/3 live countdowns and distinct themes', () => {
+  assert.deepEqual(TIMED_REPORTS.map((r) => r.seconds), [9, 6, 3]);
+  const htmls = TIMED_REPORTS.map(buildTimedReportHtml);
+  assert.equal(new Set(htmls).size, 3, 'differently themed');
+  TIMED_REPORTS.forEach((r, i) => {
+    assert.ok(htmls[i].includes(`let left = ${r.seconds}`), `report ${r.n} starts at ${r.seconds}`);
+    assert.ok(htmls[i].includes('setInterval'), 'live JS countdown');
+    assert.ok(htmls[i].includes(r.accent), 'themed accent present');
+  });
+});

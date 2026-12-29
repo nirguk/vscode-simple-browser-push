@@ -29,7 +29,7 @@ const path = require('path');
 const { parseSignal } = require('./signal');
 const { startPreviewServer } = require('./server');
 const { buildPanelHtml } = require('./panelHtml');
-const { buildTutorialHtml, buildExampleReportHtml, TUTORIAL_PATH, REPORT_PATH } = require('./demo');
+const { buildTutorialHtml, buildExampleReportHtml, buildTimedReportHtml, TIMED_REPORTS, TUTORIAL_PATH, REPORT_PATH } = require('./demo');
 
 const VIEW_TYPE = 'simpleBrowserPush.view';
 const DEFAULT_SIGNAL_PATH = path.join('.vscode', 'preview-push.json');
@@ -61,6 +61,10 @@ function createBridge(vscode, deps = {}) {
           const readWorkspaceFile = async (relPath) => {
             if (relPath === REPORT_PATH) {
               return Buffer.from(buildExampleReportHtml());
+            }
+            const timed = TIMED_REPORTS.find((r) => relPath === `demo/report${r.n}.html`);
+            if (timed) {
+              return Buffer.from(buildTimedReportHtml(timed));
             }
             if (relPath === TUTORIAL_PATH) {
               return Buffer.from(buildTutorialHtml(deps.nextNonce ? deps.nextNonce() : 'demo'));
@@ -98,6 +102,8 @@ function createBridge(vscode, deps = {}) {
         panel.dispose(); // ours by construction — in `panels`
       } else if (msg.act === 'demo-report') {
         await showTarget({ path: REPORT_PATH }, 'Example report', 'demo');
+      } else if (msg.act === 'demo-sequence') {
+        await runDemoSequence();
       } else if (msg.act === 'demo-new') {
         await showTarget({ path: REPORT_PATH }, 'Example report (new panel)', 'demo', { forceMode: 'new' });
       } else if (msg.act === 'demo-tutorial') {
@@ -115,6 +121,7 @@ function createBridge(vscode, deps = {}) {
       // 'preview' panels are push targets; 'tutorial' panels never are —
       // a replace-mode push must not navigate the demo away (0.3.1 fix).
       kind: opts.kind || 'preview',
+      key: opts.key || null,
       setContent: (next) => { Object.assign(current, next); customHtml = null; render(); },
     };
     panel._sbp = entry;
@@ -177,7 +184,15 @@ function createBridge(vscode, deps = {}) {
     const openMode = opts.forceMode || setting('openMode', 'replace');
 
     let entry;
-    const existing = openMode === 'new' ? undefined : mostRecentPreviewPanel();
+    let existing;
+    if (opts.panelKey) {
+      // Addressed repush: exactly the panel registered under this key.
+      for (const panel of panels) {
+        if (panel._sbp && panel._sbp.key === opts.panelKey) existing = panel;
+      }
+    } else if (openMode !== 'new') {
+      existing = mostRecentPreviewPanel();
+    }
     if (existing && existing._sbp) {
       entry = existing._sbp;
       entry.setContent({ url, title });
@@ -187,7 +202,7 @@ function createBridge(vscode, deps = {}) {
         viewColumn: vscode.ViewColumn.Active,
         preserveFocus: !bringToFront,
       }, { enableScripts: true, retainContextWhenHidden: true });
-      entry = wirePanel(panel, { url, title });
+      entry = wirePanel(panel, { url, title }, { key: opts.panelKey || null });
     }
     // Bring it to front (or not) — reveal on a tracked panel only.
     const targetPanel = entry.panel;
@@ -201,6 +216,34 @@ function createBridge(vscode, deps = {}) {
 
   function panelTitle(panel, title) {
     try { panel.title = title; } catch (_) {}
+  }
+
+  // Orchestration demo: open Reports 1-2-3 at once (each its own keyed
+  // panel, live countdowns 9/6/3 in-page), then repush Report 2 to the
+  // front at +3s and Report 1 at +6s — fresh content, addressed by key.
+  const later = deps.setTimeoutImpl || setTimeout;
+  const cancelLater = deps.clearTimeoutImpl || clearTimeout;
+  let demoTimers = [];
+  async function runDemoSequence() {
+    for (const timer of demoTimers) cancelLater(timer);
+    demoTimers = [];
+    for (const report of TIMED_REPORTS) {
+      await showTarget(
+        { path: `demo/report${report.n}.html` },
+        `Report ${report.n}`,
+        'demo-sequence',
+        { forceMode: 'new', panelKey: `demo${report.n}` }
+      );
+    }
+    demoTimers.push(later(() => {
+      showTarget({ path: 'demo/report2.html' }, 'Report 2', 'demo-repush', { panelKey: 'demo2' })
+        .catch(() => {});
+    }, 3000));
+    demoTimers.push(later(() => {
+      showTarget({ path: 'demo/report1.html' }, 'Report 1', 'demo-repush', { panelKey: 'demo1' })
+        .catch(() => {});
+    }, 6000));
+    return { shown: true, panels: panels.size };
   }
 
   // Tutorial/command entry: always a fresh panel with the demo page as
@@ -252,6 +295,7 @@ function createBridge(vscode, deps = {}) {
     showFromSignalFile,
     showTarget,
     showTutorial,
+    runDemoSequence,
     writeDemoSignal,
     schedule,
     startPolling,

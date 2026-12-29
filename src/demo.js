@@ -62,8 +62,14 @@ only exists in integrated terminals. This extension closes that gap with one tin
   <button data-act="write-signal">1 · Write a real signal file (watch the poller)</button>
   <button data-act="demo-report" class="ghost">2 · Push the example report directly</button>
   <button data-act="demo-new" class="ghost">3 · Same, but force a new panel</button>
+  <button data-act="demo-sequence" class="ghost">4 · Orchestration: reports 1·2·3, repush-to-front on a timer</button>
   <button data-act="open-settings" class="ghost">Open settings</button>
 </div>
+<p class="small"><b>Button 4 timeline:</b> three differently themed reports open at once, each with a live
+countdown in the page (Report 3: 3→0, Report 2: 6→0, Report 1: 9→0). The extension is the
+conductor: after 3 s it repushes <b>Report 2</b> to the front (fresh content, revealed), and after
+another 3 s it repushes <b>Report 1</b>. Panels are addressed by key, so the right one comes forward —
+and the tutorial panel you are reading is never touched.</p>
 <p class="small">Button 1 writes <code>.vscode/preview-push.json</code> into this workspace and then does nothing:
 within ~1.5 s the poller finds it and the example report opens in its own new panel —
 this tutorial stays exactly where it is (pushes never replace it). Buttons 2–3 call the same display path directly. Watch the status bar —
@@ -142,4 +148,50 @@ buttons to push this report again — in replace mode, or forced into a new pane
 </body></html>`;
 }
 
-module.exports = { buildTutorialHtml, buildExampleReportHtml, TUTORIAL_PATH, REPORT_PATH, escapeHtml };
+// Timed demo reports for the orchestration sequence. Each page counts down
+// in live JavaScript; the extension (not the page) decides when to repush.
+const TIMED_REPORTS = [
+  { n: 1, seconds: 9, title: 'Report 1 — Harbor', accent: '#5b8cff', bg: '#0f1c38', note: 'The extension will repush me to the front at 6 s.' },
+  { n: 2, seconds: 6, title: 'Report 2 — Garden', accent: '#4ade80', bg: '#0f2a1e', note: 'The extension will repush me to the front at 3 s.' },
+  { n: 3, seconds: 3, title: 'Report 3 — Ember', accent: '#f5a742', bg: '#2e1a08', note: 'Shortest fuse: when I hit zero, Report 2 comes forward.' },
+];
+
+function buildTimedReportHtml({ n, seconds, title, accent, bg, note }) {
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; background: ${bg}; color: #eef2f8; display: flex; flex-direction: column; align-items: center; padding: 52px 24px; }
+  h1 { font-size: 36px; margin: 14px 0 4px; }
+  .count { font-size: 110px; font-weight: 800; color: ${accent}; line-height: 1; margin: 18px 0 6px; font-variant-numeric: tabular-nums; }
+  .barwrap { width: 380px; max-width: 80vw; height: 12px; background: #00000055; border-radius: 999px; overflow: hidden; margin: 10px 0 18px; }
+  #bar { height: 100%; width: 100%; background: ${accent}; transition: width 1s linear; }
+  p { color: #c3d2e8; font-size: 18px; text-align: center; max-width: 560px; line-height: 1.5; }
+  .done { color: ${accent}; font-weight: 700; }
+</style></head><body>
+<svg width="300" height="54" viewBox="0 0 300 54" role="img" aria-label="Report banner"><rect width="300" height="54" rx="12" fill="${accent}" opacity="0.25"/><text x="150" y="35" text-anchor="middle" font-family="system-ui" font-size="19" font-weight="700" fill="${accent}">REPORT ${n} of 3</text></svg>
+<h1>${escapeHtml(title)}</h1>
+<div class="count" id="count">${seconds}</div>
+<div class="barwrap"><div id="bar"></div></div>
+<p>${escapeHtml(note)}</p>
+<p id="status">counting down…</p>
+<script>
+  let left = ${seconds};
+  const total = ${seconds};
+  const el = document.getElementById('count');
+  const bar = document.getElementById('bar');
+  const status = document.getElementById('status');
+  const tick = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      left = 0;
+      clearInterval(tick);
+      status.innerHTML = '<span class="done">0 — reached zero. The conductor has the next cue.</span>';
+    }
+    el.textContent = left;
+    bar.style.width = (left / total * 100) + '%';
+  }, 1000);
+</script>
+</body></html>`;
+}
+
+module.exports = { buildTutorialHtml, buildExampleReportHtml, buildTimedReportHtml, TIMED_REPORTS, TUTORIAL_PATH, REPORT_PATH, REPORT_ONE_PATH: 'demo/report1.html', REPORT_TWO_PATH: 'demo/report2.html', REPORT_THREE_PATH: 'demo/report3.html', escapeHtml };
