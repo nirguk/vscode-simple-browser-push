@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.3
+
+- Fix: stale signals no longer resurrect on window reload. The dedupe key
+  is persisted in workspace storage (`context.workspaceState`), so a signal
+  already shown in a previous session is recognized as shown. A genuinely
+  new write (new `ts`) still shows normally. Regression test simulates a
+  reload with a shared store.
+
+
 ## 0.4.2
 
 - Demo timers are deadline-based: hidden webview tabs load/throttle only

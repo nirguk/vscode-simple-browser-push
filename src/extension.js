@@ -38,7 +38,14 @@ const POLL_MS = 1500;
 
 function createBridge(vscode, deps = {}) {
   const panels = new Set(); // object identity is the ownership proof
+  // Dedupe memory survives window reloads when the caller supplies a
+  // persistent store (activate passes context.workspaceState). Without it,
+  // a stale signal file would be re-shown on every activation — the 0.4.2
+  // "resurrected report" bug.
   let lastShownKey = '';
+  try {
+    lastShownKey = (deps.stateStore && deps.stateStore.get('lastShownSignalKey')) || '';
+  } catch (_) { /* in-memory only */ }
   let debounce = null;
   let serverBaseUrl = null; // memoized promise<string> once started
   const deadlines = new Map(); // panelKey|path -> endsAt epoch ms (timed demo reports)
@@ -166,6 +173,9 @@ function createBridge(vscode, deps = {}) {
       return { shown: false, reason: 'duplicate' };
     }
     lastShownKey = signal.key;
+    try {
+      if (deps.stateStore) deps.stateStore.set('lastShownSignalKey', signal.key);
+    } catch (_) { /* in-memory dedupe still applies */ }
     return showTarget(
       signal.path ? { path: signal.path } : { url: signal.url },
       signal.title,
@@ -335,6 +345,10 @@ function activate(context) {
   context.subscriptions.push(statusBarItem);
 
   const bridge = createBridge(vscode, {
+    stateStore: {
+      get: (key) => context.workspaceState.get(key),
+      set: (key, value) => { Promise.resolve(context.workspaceState.update(key, value)).catch(() => {}); },
+    },
     onShow: (url) => {
       const port = new URL(url).port;
       statusBarItem.text = port ? `$(eye) Preview Push :${port}` : '$(eye) Preview Push';

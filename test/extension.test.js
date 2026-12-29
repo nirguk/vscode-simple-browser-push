@@ -309,3 +309,30 @@ test('timed reports get a fixed deadline; repush preserves it (no restart)', asy
   assert.equal(second, first, 'repush must not restart the countdown');
   assert.equal(vscode.panels.length, 1, 'same keyed panel reused');
 });
+
+test('REGRESSION (0.4.3): persisted dedupe survives a simulated reload', async () => {
+  const store = new Map();
+  const stateStore = { get: (k) => store.get(k), set: (k, v) => store.set(k, v) };
+  const signal = '{"path":"demo/report.html","title":"Example report (pushed by tutorial button)","ts":42}';
+
+  const before = fakeVscode(signal);
+  const bridge1 = createBridge(before, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
+    stateStore,
+  });
+  await bridge1.showFromSignalFile(SIGNAL, 'first-session');
+  assert.equal(before.panels.length, 1);
+
+  // Simulate window reload: brand-new bridge (fresh memory), same store,
+  // same stale signal file still on disk.
+  const after = fakeVscode(signal);
+  const bridge2 = createBridge(after, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
+    stateStore,
+  });
+  const again = await bridge2.showFromSignalFile(SIGNAL, 'activation-after-reload');
+  assert.equal(again.reason, 'duplicate', 'stale signal must not resurrect');
+  assert.equal(after.panels.length, 0, 'no panel recreated after reload');
+});
