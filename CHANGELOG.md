@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.3
+
+- Branding: the ZT extension icon is now authored as SVG
+  (`assets/icon.svg`, repo master) and rendered to the required
+  128×128 PNG, replacing the uncommitted PIL-generated raster.
+
+
 ## 0.7.2
 
 - Branding: hand-authored SVG reproduction of the robot/eye artwork
