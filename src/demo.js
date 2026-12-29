@@ -66,7 +66,7 @@ only exists in integrated terminals. This extension closes that gap with one tin
 timers do the repushing. The true version is driven from a terminal by an agent writing signals
 on a schedule: <code>demo/orchestrate.sh</code> in the repo (see README, “Driver demo”).</p>
 <p class="small"><b>Button 4 timeline:</b> three differently themed reports open at once, each with a live
-countdown in the page (Report 3: 6→0, Report 2: 12→0, Report 1: 15→0). The extension is the
+draining bar in the page (Report 3 shortest, then 2, then 1). The extension is the
 conductor: after 3 s it repushes <b>Report 2</b> to the front (fresh content, revealed), and after
 another 3 s it repushes <b>Report 1</b>. Panels are addressed by key, so the right one comes forward —
 and the tutorial panel you are reading is never touched.</p>
@@ -168,9 +168,9 @@ buttons to push this report again — in replace mode, or forced into a new pane
 // Timed demo reports for the orchestration sequence. Each page counts down
 // in live JavaScript; the extension (not the page) decides when to repush.
 const TIMED_REPORTS = [
-  { n: 1, seconds: 15, title: 'Report 1 — Harbor', accent: '#5b8cff', bg: '#0f1c38', note: 'The extension will repush me to the front at 6 s.' },
-  { n: 2, seconds: 12, title: 'Report 2 — Garden', accent: '#4ade80', bg: '#0f2a1e', note: 'The extension will repush me to the front at 3 s.' },
-  { n: 3, seconds: 6, title: 'Report 3 — Ember', accent: '#f5a742', bg: '#2e1a08', note: 'Shortest fuse: when I hit zero, Report 2 comes forward.' },
+  { n: 1, seconds: 15, title: 'Report 1 — Harbor', accent: '#5b8cff', bg: '#0f1c38', note: 'Coming back to the front soon — the bar tells the story.' },
+  { n: 2, seconds: 12, title: 'Report 2 — Garden', accent: '#4ade80', bg: '#0f2a1e', note: 'Coming forward again soon. Watch the bar.' },
+  { n: 3, seconds: 6, title: 'Report 3 — Ember', accent: '#f5a742', bg: '#2e1a08', note: 'Shortest fuse of the three — when this bar empties, Report 2 returns.' },
 ];
 
 function buildTimedReportHtml({ n, seconds, title, accent, bg, note }) {
@@ -179,7 +179,6 @@ function buildTimedReportHtml({ n, seconds, title, accent, bg, note }) {
 <style>
   body { margin: 0; font-family: system-ui, sans-serif; background: ${bg}; color: #eef2f8; display: flex; flex-direction: column; align-items: center; padding: 52px 24px; }
   h1 { font-size: 36px; margin: 14px 0 4px; }
-  .count { font-size: 110px; font-weight: 800; color: ${accent}; line-height: 1; margin: 18px 0 6px; font-variant-numeric: tabular-nums; }
   .barwrap { width: 380px; max-width: 80vw; height: 12px; background: #00000055; border-radius: 999px; overflow: hidden; margin: 10px 0 18px; }
   #bar { height: 100%; width: 100%; background: ${accent}; transition: width 1s linear; }
   p { color: #c3d2e8; font-size: 18px; text-align: center; max-width: 560px; line-height: 1.5; }
@@ -187,10 +186,9 @@ function buildTimedReportHtml({ n, seconds, title, accent, bg, note }) {
 </style></head><body>
 <svg width="300" height="54" viewBox="0 0 300 54" role="img" aria-label="Report banner"><rect width="300" height="54" rx="12" fill="${accent}" opacity="0.25"/><text x="150" y="35" text-anchor="middle" font-family="system-ui" font-size="19" font-weight="700" fill="${accent}">REPORT ${n} of 3</text></svg>
 <h1>${escapeHtml(title)}</h1>
-<div class="count" id="count">${seconds}</div>
 <div class="barwrap"><div id="bar"></div></div>
 <p>${escapeHtml(note)}</p>
-<p id="status">counting down…</p>
+<p id="status">draining…</p>
 <script>
   // Deadline-based, not tick-based: hidden webview tabs may not load (or may
   // throttle timers) until first viewed, so elapsed counting drifts.
@@ -198,15 +196,13 @@ function buildTimedReportHtml({ n, seconds, title, accent, bg, note }) {
   // every render recomputes what is truly left, whenever that happens.
   const total = ${seconds};
   const endsAt = Number(new URLSearchParams(location.search).get('endsAt')) || (Date.now() + total * 1000);
-  const el = document.getElementById('count');
   const bar = document.getElementById('bar');
   const status = document.getElementById('status');
   function render() {
     const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-    el.textContent = left;
     bar.style.width = Math.min(100, left / total * 100) + '%';
     if (left <= 0) {
-      status.innerHTML = '<span class="done">0 — reached zero. The conductor has the next cue.</span>';
+      status.innerHTML = '<span class="done">Bar empty — the next cue is coming.</span>';
     }
   }
   render();

@@ -21,7 +21,7 @@ test('example report is a presentational page at the demo path', () => {
 
 const { buildTimedReportHtml, TIMED_REPORTS } = require('../src/demo');
 
-test('timed reports carry 15/12/6 live countdowns and distinct themes', () => {
+test('timed reports carry draining bars (no numeric readout) and distinct themes', () => {
   assert.deepEqual(TIMED_REPORTS.map((r) => r.seconds), [15, 12, 6]);
   const htmls = TIMED_REPORTS.map(buildTimedReportHtml);
   assert.equal(new Set(htmls).size, 3, 'differently themed');
@@ -31,4 +31,13 @@ test('timed reports carry 15/12/6 live countdowns and distinct themes', () => {
     assert.ok(htmls[i].includes('setInterval'), 'live JS countdown');
     assert.ok(htmls[i].includes(r.accent), 'themed accent present');
   });
+});
+
+test('timed reports show no big numeric countdown; notes say soon, not seconds', () => {
+  for (const html of TIMED_REPORTS.map(buildTimedReportHtml)) {
+    assert.ok(!html.includes('id="count"'), 'no numeric readout element');
+    assert.ok(!/\b\d+\s*s\b/.test(html.match(/<p>.*?<\/p>/s)?.[0] || ''), 'no second-specific promises in notes');
+  }
+  assert.match(TIMED_REPORTS[0].note, /soon/i);
+  assert.match(TIMED_REPORTS[1].note, /soon/i);
 });

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.2
+
+- Demo polish (live feedback): timed reports no longer show big numeric
+  countdowns or "in N seconds" promises — a single bar drains toward the
+  deadline and the copy just says "soon". The choreography reads at a
+  glance instead of inviting second-guessing about jitter.
+
+
 ## 0.6.1
 
 - Agent-owned deadlines: signals may carry `endsAt` (epoch ms), which
