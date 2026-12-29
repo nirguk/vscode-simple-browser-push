@@ -19,6 +19,10 @@
 
 'use strict';
 
+function parseOpenMode(data) {
+  return data.openMode === 'new' || data.openMode === 'replace' ? data.openMode : undefined;
+}
+
 function parseSignal(text) {
   let data;
   try {
@@ -42,7 +46,7 @@ function parseSignal(text) {
       title: title || relPath,
       // Optional per-push override of the openMode setting. Anything
       // unrecognized is dropped — settings remain the authority.
-      openMode: data.openMode === 'new' || data.openMode === 'replace' ? data.openMode : undefined,
+      openMode: parseOpenMode(data),
       // Dedupe identity: the same write must not re-open the browser tab.
       key: `${data.ts ?? ''}|path:${relPath}`,
     };
@@ -62,7 +66,7 @@ function parseSignal(text) {
   return {
     url: data.url,
     title: title || parsed.pathname,
-    openMode: data.openMode === 'new' || data.openMode === 'replace' ? data.openMode : undefined,
+    openMode: parseOpenMode(data),
     key: `${data.ts ?? ''}|${data.url}`,
   };
 }

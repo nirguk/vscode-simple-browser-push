@@ -3,13 +3,13 @@
 **Zero-touch preview for agent-written output.** Your coding agent or script
 writes one tiny JSON file into the workspace; this extension polls for it,
 serves the named page itself, and opens it in a panel it owns — formatted
-output on screen, no clicks, no port forwarding, no server of yours.
+output on screen, no clicks, no port forwarding, no server of yours to run.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-## Why
+## Why this exists
 
-Agents that run outside VS Code — over ssh, in tmux, in a devcontainer
+Agents that run *outside* VS Code — over ssh, in tmux, in a devcontainer
 driven from a host session, as a background job — have no way to say “show
 the user this.” VS Code commands are not addressable from a terminal, and
 the `code` CLI only exists inside integrated terminals. Existing preview
@@ -19,50 +19,58 @@ from a user gesture on an already-open file.
 This extension is the missing trigger:
 
 ```
-agent renders output ──► writes .vscode/preview-push.json ──► extension polls it (1.5s)
+agent renders output ──► writes .vscode/preview-push.json ──► extension polls it (1.5 s)
                                                                 │
-                                        our tracked panel ▼
+                                        serves the file itself, opens our panel ▼
                                           formatted page in your editor
 ```
 
-## Install
+## Quick start
 
-From the marketplace (once published):
+1. **Install.** Marketplace (once published): search “Simple Browser Push”
+   in the Extensions view, or list `nirguk.simple-browser-push` under
+   `customizations.vscode.extensions` in a devcontainer. From a local build:
+   `code --install-extension simple-browser-push-<version>.vsix`.
+2. **See it work.** Run **“Simple Browser Push: Show Demo / Tutorial”** from
+   the Command Palette and press its buttons — they perform real pushes,
+   including writing an actual signal file for the poller to discover.
+3. **Push from your agent.** Write the signal file (schema below). Within
+   ~1.5 s the page opens in the editor. Gitignore the signal file.
 
-- Search **“Simple Browser Push”** in the Extensions view, or
-- In a devcontainer, list `nirguk.simple-browser-push` under
-  `customizations.vscode.extensions` and VS Code installs it for you.
+## Commands
 
-From a `.vsix` (local build, see Development):
+| Command | What it does |
+|---|---|
+| **Simple Browser Push: Show Demo / Tutorial** | Opens the tutorial panel: mechanism, live push buttons, settings, safety model. Start here. |
+| **Simple Browser Push: Show Last Pushed Preview** | Re-shows whatever the signal file currently asks for (e.g. after closing the panel). |
+| **Simple Browser Push: Open Settings** | Jumps to this extension's settings page (signal path, modes, forbidden ports). |
 
-```bash
-code --install-extension simple-browser-push-0.2.0.vsix
-```
+## The signal file
 
-## Use it from your agent or script
-
-Write the signal file (atomic write recommended). Schema:
+Write `.vscode/preview-push.json` in the workspace (atomic write
+recommended). Two forms:
 
 ```json
-{ "path": "sweep/digest/2026-12-29.html", "title": "Daily digest", "ts": 1798541571 }
+{ "path": "build/report.html", "title": "Build report", "ts": 1798541571 }
+{ "url": "http://localhost:3000/preview", "ts": 1798541571 }
 ```
 
-| Field   | Required | Meaning                                                        |
-|---------|----------|----------------------------------------------------------------|
-| `path`  | preferred| Workspace-relative file; the extension serves it on an ephemeral loopback port (no port forwarding, ever) |
-| `url`   | legacy   | http(s) URL opened as-is (e.g. an already-running dev server) |
-| `title` | no       | Shown in the confirmation toast; defaults to the URL path      |
-| `ts`    | no       | Dedupe key with `url` — the same write never re-opens the tab  |
+| Field | Required | Meaning |
+|---|---|---|
+| `path` | preferred | Workspace-relative file (e.g. `build/report.html`). The extension serves it itself on an ephemeral loopback port — no server, no forwarding. Traversal (`../`, absolute paths) is rejected. |
+| `url` | legacy | http(s) URL framed as-is — for an already-running dev server. Must be reachable from the VS Code host (forwarded port, Caddy route, …), and the site must allow framing (no `X-Frame-Options: DENY`). |
+| `title` | no | Panel/toast title. Defaults to the path or URL pathname. |
+| `ts` | no (recommended) | Dedupe identity with the target: the same `ts` + target never re-opens. Use a fresh value per push (seconds or ms). |
+| `openMode` | no | Per-push override: `"new"` (own panel) or `"replace"` (reuse ours). Invalid values are ignored; the setting remains authority. |
 
-Rules the extension enforces: non-http(s) and malformed signals are ignored
-(so a half-written file is harmless — the next complete write wins);
-repeated identical signals are deduplicated; bursts of writes are debounced.
+Rules enforced for you:
 
-With `path`, nothing else is needed: the extension hosts the file itself
-(loopback only, workspace paths only — see `src/server.js`). With legacy
-`url`, the URL must be reachable from the VS Code host (a forwarded
-devcontainer port, a local server, a Caddy route — your choice).
-Gitignore the signal file in your repo.
+- Malformed or half-written signals are ignored — the next complete write wins.
+- Bursts of writes are debounced; identical repeats are deduplicated (in
+  `show-once` activation mode, across reloads too — see below).
+- `path` signals need nothing else running. The server binds **loopback
+  only**, serves **GET only**, and sends `Cache-Control: no-store` so
+  re-rendered pages never serve stale.
 
 Minimal shell example:
 
@@ -74,113 +82,151 @@ printf '{"path":"build/report.html","ts":%s}\n' "$(date +%s)" \
 
 ## Settings
 
-| Setting                          | Default                    | Meaning                       |
-|----------------------------------|----------------------------|-------------------------------|
-| `simpleBrowserPush.signalPath`   | `.vscode/preview-push.json`| Workspace-relative signal file|
-| `simpleBrowserPush.openMode`     | `"replace"`                | `replace`: reuse our most recent panel. `new`: a fresh panel per push |
-| `simpleBrowserPush.bringToFront` | `true`                     | Bring the pushed panel to front/focus it; `false` opens quietly beside your work |
-| `simpleBrowserPush.activationMode` | `"show-once"`              | `restore` (signal = state, re-shown on activation until replaced/cleared) or `show-once` (signal = event, shown exactly once) |
-| `simpleBrowserPush.forbiddenPorts` | `[]`                       | Ports/ranges (e.g. `[5432, "8000-8010"]`) the server must never take, even if free |
-
-Command: **Simple Browser Push: Show Last Pushed Preview** re-opens the most
-recent signal (e.g. after the preview tab was closed).
+| Setting | Default | Meaning |
+|---|---|---|
+| `simpleBrowserPush.signalPath` | `.vscode/preview-push.json` | Workspace-relative signal file |
+| `simpleBrowserPush.openMode` | `"replace"` | `replace`: reuse our most recent panel. `new`: a fresh panel per push |
+| `simpleBrowserPush.bringToFront` | `true` | Bring the pushed panel to front/focus it; `false` opens quietly beside your work |
+| `simpleBrowserPush.activationMode` | `"show-once"` | `restore` (signal = state) or `show-once` (signal = event) — see below |
+| `simpleBrowserPush.forbiddenPorts` | `[]` | Ports/ranges the built-in server must never take, even if free |
 
 ### Seeing and changing settings
 
-Three ways in, in order of discoverability:
+Three ways in:
 
 1. **Extensions view → Simple Browser Push → gear icon → Extension
-   Settings** — VS Code generates this form from the manifest; it is the
-   same editor for `signalPath` and `forbiddenPorts` (add/remove rows).
-2. **Command Palette → “Simple Browser Push: Open Settings”** — jumps
-   straight to that filtered settings page.
-3. **Status bar** — once the server is running, an eye-icon item shows the
-   live port (e.g. `$(eye) Preview Push :54321`); clicking it opens the
-   same settings page.
+   Settings** — VS Code generates the form from the manifest (add/remove
+   rows for `forbiddenPorts`).
+2. **Command Palette → “Simple Browser Push: Open Settings.”**
+3. **Status bar** — once serving, an eye-icon item shows the live port
+   (`$(eye) Preview Push :54321`); clicking it opens the same settings.
 
-On the Marketplace *web* page the listing is read-only by design — settings
-affordances exist in the VS Code client, which is where they matter.
+Settings precedence is VS Code's own: your user settings override a
+workspace's committed `.vscode/settings.json` on your machine. (The
+Marketplace *web* page is read-only by design; these affordances live in
+the VS Code client.)
 
 ### State vs. events (`activationMode`)
 
-The signal file has one slot, and its lifecycle is agent-managed: each push
-overwrites it, and deleting it is the dismissal (tutorial button “Clear
-waiting signal”, or `rm .vscode/preview-push.json`). What varies is what
-activation means, and that is the user's setting, not the agent's:
+The signal file has **one slot**, and its lifecycle is the agent's job:
+each push overwrites it; deleting it is the dismissal (the tutorial's
+“Clear waiting signal” button, or `rm .vscode/preview-push.json`). What
+activation *means* is the user's setting:
 
 - **`restore`** — the signal is *state*: “show this until replaced.” It is
-  re-shown on every window activation/ reload, so your preview context
-  survives restarts. Hygiene: the agent replaces the slot per push and
-  clears it when the preview is done; nothing stale survives a clear.
+  re-shown on every window activation/reload, so preview context survives
+  restarts. Hygiene: replace per push, clear when done; nothing stale
+  survives a clear.
 - **`show-once`** *(default)* — the signal is an *event*: each distinct
-  signal shows exactly once (dedupe persists across reloads). A signal
-  written while the window was closed still shows on next activation —
-  never-shown is not stale. Use this when a closed preview should stay
-  closed.
-
-Per-push, a signal may also carry `"openMode": "new" | "replace"` to
-override panel mode for that push only.
+  signal shows exactly once, with dedupe persisted across reloads. A
+  signal written while the window was closed still shows on next
+  activation (never-shown is not stale). Use this when a closed preview
+  should stay closed.
 
 ### Forbidden ports
 
-Forbidden ports are a *user* declaration, so they live in settings — not in
-the signal file an agent writes. The OS picks an ephemeral port; if it lands
-in your forbidden list the extension closes that listener and picks another
-(up to 10 tries), because "free" is not the same as "acceptable to take".
-
-Example — keep your database and a reserved range clear, in the workspace's
-`.vscode/settings.json` (committed and reviewable), or in your user settings
-to override it on this machine (VS Code settings precedence applies):
+“Free” is not the same as “acceptable to take.” The OS never hands out an
+in-use port, but you may still keep specific ports clear for your own
+services. Declare them in settings — a *user* policy, not something an
+agent writes per push:
 
 ```json
-{
-  "simpleBrowserPush.forbiddenPorts": [5432, "8000-8010"]
-}
+{ "simpleBrowserPush.forbiddenPorts": [5432, "8000-8010"] }
 ```
 
-Fine print, all of it deliberate:
+- Entries are ports or inclusive ranges; malformed entries are ignored.
+- If the OS-picked port is forbidden, the listener closes and another is
+  chosen (up to 10 tries; exhausting them fails the push loudly rather
+  than quietly taking a reserved port).
+- Read once when the server first starts — change it and reload the window.
+- This governs only ports this extension chooses; it cannot stop other
+  programs, and the OS already prevents taking any port in active use.
 
-- Entries are ports (`5432`) or inclusive ranges (`"8000-8010"`). Malformed
-  entries are ignored — a typo can never break previewing.
-- The policy is read when the preview server starts (first `path` signal of
-  the session), not re-read per push. Change it and reload the window.
-- If ten consecutive picks all land in forbidden territory (in practice:
-  they forbid everything), the push fails with an error naming the cause,
-  rather than quietly taking a port you reserved.
-- This governs only ports the extension *chooses*. It cannot stop other
-  programs from taking ports, and the OS already prevents it taking any
-  port in active use.
+## Panels: ours, identified, and never anyone else's
+
+Panels use our own view type (`simpleBrowserPush.view`) and are tracked by
+object identity. We navigate or close **only panels we created or adopted
+through our own serializer** — never the built-in Simple Browser tab you
+opened yourself, never another extension's panels, never by scanning
+`window.tabGroups` or matching titles. (Versions 0.1–0.2 delegated to
+Simple Browser's shared singleton; 0.3+ owns its panels precisely so
+identification is structural, not guessed.)
+
+Panel kinds: `preview` panels are push targets; the `tutorial` panel is
+never replaced by a push. Modes: `replace` reuses the most recent preview
+panel and reveals it; `new` creates one per push; a signal's `openMode`
+overrides per push. Each panel has Reload / External / Close controls —
+Close there affects only that panel, ours by construction.
 
 ## Demo / tutorial
 
-New here? Run **“Simple Browser Push: Show Demo / Tutorial”** from the
-Command Palette. It opens a presentational tutorial panel whose buttons
-perform real pushes — including writing an actual signal file and letting
-the poller discover it — alongside the signal schema, settings, use cases,
-and the safety model. No workspace preparation needed: the example report
-ships inside the extension.
+**“Simple Browser Push: Show Demo / Tutorial”** opens a presentational
+tutorial whose buttons perform *real* pushes: write a genuine signal file
+for the poller, push directly, force a new panel, run the orchestration
+sequence (Reports 1·2·3 open simultaneously with live countdowns; the
+extension repushes Report 2 to the front at +3 s and Report 1 at +6 s),
+clear the waiting signal, or jump to settings. The example reports ship
+inside the extension (`demo/report*.html`), so the demo works in an empty
+workspace. Timed reports count to an absolute deadline fixed at creation —
+hidden tabs that load late still show true remaining time.
+
+## Troubleshooting
+
+- **Nothing opens.** Confirm the extension is enabled and the window was
+  reloaded after install (the command exists in the palette?). Check the
+  signal path matches `signalPath`, the file is valid JSON with `path` or
+  `url`, and its `ts` differs from the last push. Output panel →
+  *Log (Extension Host)* shows `[simple-browser-push]` lines.
+- **A stale preview comes back on reload.** That's `restore` mode doing
+  its job — or, in `show-once`, a signal not yet shown. Clear the state:
+  delete the signal file (tutorial button / `rm`), or switch mode.
+  (Panels *open* at reload are restored by VS Code itself, separately.)
+- **Blank panel (legacy `url`).** The URL must be reachable from the VS
+  Code host — forward the devcontainer port (Ports tab; reloads may drop
+  forwards) — and the site must permit framing. `path` signals have
+  neither issue.
+- **Wrong port taken.** Declare it in `forbiddenPorts` and reload; the
+  policy is read at server start. The status-bar item shows the live port.
+- **Panels piling up.** That's `openMode: new` by design. Switch to
+  `replace` (setting or per-signal) and close the extras — ours only,
+  via each panel's Close button.
 
 ## Development
 
-No build step, no dependencies — plain JavaScript (`src/extension.js` is a
-thin, dependency-injected VS Code adapter; `src/signal.js` and
-`src/server.js` are pure/host-agnostic logic).
-Runs as a UI extension. Panels are our own (view type
-`simpleBrowserPush.view`, tracked by object identity): we navigate or close
-only panels we created — never the built-in Simple Browser tab you opened
-yourself, never another extension's panels. (0.1–0.2 delegated to Simple
-Browser's shared singleton; 0.3.0 owns its panels precisely so identification
-is structural, not guessed.)
+No build step, no runtime dependencies — plain JavaScript, tested with
+`node --test` against a fake `vscode` module. Runs as a UI extension
+(Simple Browser–adjacent UI lives on the desktop; the file server reads
+workspace files through VS Code's FS proxy).
+
+Module map — one responsibility each:
+
+| File | Responsibility |
+|---|---|
+| `src/signal.js` | Signal schema: parse/validate (pure) |
+| `src/config.js` | Settings reads with validation/defaults |
+| `src/server.js` | Loopback file server + forbidden-port policy |
+| `src/panelHtml.js` | Panel chrome HTML (pure string building) |
+| `src/panels.js` | Panel ownership/lifecycle — the identity boundary |
+| `src/demo.js` | Tutorial + example/timed report content (pure) |
+| `src/bridge.js` | Orchestration: signal → target → panel; polling; demo sequence |
+| `src/extension.js` | VS Code wiring only: `activate()`, commands, status bar, serializer |
+
+Why polling instead of a file watcher? UI extensions don't reliably
+receive watcher events for remote (devcontainer/SSH) workspaces (proven
+live); reads across that boundary work fine, and dedupe makes a 1.5 s
+poll of a ~100-byte file effectively free.
 
 ```bash
-npm test          # node --test: signal parsing + fake-vscode end-to-end logic (incl. polling)
+npm test          # logic suite: parsing, serving, panels, polling, demo
 npm run package   # vsce package → .vsix
 ```
 
-Tests prove the logic: signal → exactly one tracked panel shown (replace
-reuses + reveals it; new adds another), duplicates and garbage ignored,
-write bursts debounced, disposed panels forgotten, tutorial buttons wired.
-The webview rendering itself is exercised for real on first install.
+Tests prove: signal → exactly one tracked panel shown (replace reuses +
+reveals; new accumulates; keyed panels addressable), duplicates/garbage
+ignored, bursts debounced, disposed panels forgotten, stale signals don't
+resurrect in `show-once`, timed deadlines preserved across repushes, and a
+never-dismissed toast can't stall a sequence. Webview rendering itself is
+exercised for real on first install.
 
 ### Publishing (maintainers)
 
@@ -189,6 +235,8 @@ The webview rendering itself is exercised for real on first install.
    (individual publishers are free).
 2. Create an Azure DevOps PAT with the Marketplace **publish** scope.
 3. `npm i -g @vscode/vsce && vsce login nirguk && vsce publish`
+
+History is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Author & licence
 

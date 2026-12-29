@@ -14,7 +14,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
-const { createBridge } = require('../src/extension');
+const { createBridge } = require('../src/bridge');
 
 function fakePanel(viewType, title, options) {
   const panel = {

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.1
+
+- Internal refactor, no behaviour change: the accreted bridge monolith is
+  now single-responsibility modules (`config`, `panels`, `panelHtml`,
+  `bridge`, slim `extension` wiring; duplicated helpers removed).
+- README rewritten comprehensively: quick start, commands, full signal
+  schema, all five settings, state-vs-event and forbidden-port policies,
+  panel ownership model, troubleshooting, and a module map for contributors.
+
+
 ## 0.5.0
 
 - `simpleBrowserPush.activationMode`: `restore` (signal file is state —

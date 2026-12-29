@@ -11,15 +11,11 @@
 
 'use strict';
 
+const { escapeHtml } = require('./panelHtml');
+
 const TUTORIAL_PATH = 'demo/tutorial.html';
 const REPORT_PATH = 'demo/report.html';
 
-function escapeHtml(value) {
-  return String(value)
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('"', '&quot;');
-}
 
 function buildTutorialHtml(nonce) {
   return `<!DOCTYPE html>

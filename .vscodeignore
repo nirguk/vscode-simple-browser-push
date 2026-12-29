@@ -2,6 +2,9 @@
 .vscode-test/**
 test/**
 src/**
+!src/bridge.js
+!src/config.js
+!src/panels.js
 !src/extension.js
 !src/signal.js
 !src/server.js
