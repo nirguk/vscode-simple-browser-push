@@ -22,12 +22,11 @@ function readSettings(vscode) {
     }
   };
 
-  const signalPath = get('signalPath', DEFAULT_SIGNAL_PATH);
   const openMode = get('openMode', 'replace');
   const activationMode = get('activationMode', 'show-once');
 
   return {
-    signalPath: typeof signalPath === 'string' && signalPath ? signalPath : DEFAULT_SIGNAL_PATH,
+    signalPath: normalizeSignalPath(get('signalPath', DEFAULT_SIGNAL_PATH)),
     openMode: openMode === 'new' ? 'new' : 'replace',
     bringToFront: get('bringToFront', true) !== false,
     activationMode: activationMode === 'restore' ? 'restore' : 'show-once',
@@ -35,4 +34,18 @@ function readSettings(vscode) {
   };
 }
 
-module.exports = { readSettings, DEFAULT_SIGNAL_PATH, SECTION };
+// Workspace-relative, forward-slash form: trim whitespace, unify
+// separators, strip leading ./ segments. Absolute paths (POSIX or drive
+// letter) fall back to the default — a signal path must stay inside the
+// workspace. Directories are NOT created by reading settings; writers
+// (agents, scripts, the demo button) create parents themselves.
+function normalizeSignalPath(value) {
+  if (typeof value !== 'string') return DEFAULT_SIGNAL_PATH.replaceAll('\\', '/');
+  const normalized = value.trim().replaceAll('\\', '/').replace(/^(\.\/)+/, '');
+  if (!normalized || normalized.startsWith('/') || /^[a-zA-Z]:\//.test(normalized)) {
+    return DEFAULT_SIGNAL_PATH.replaceAll('\\', '/');
+  }
+  return normalized;
+}
+
+module.exports = { readSettings, normalizeSignalPath, DEFAULT_SIGNAL_PATH, SECTION };

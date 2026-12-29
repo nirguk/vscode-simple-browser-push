@@ -61,12 +61,21 @@ function activate(context) {
     })
   );
 
-  const folders = vscode.workspace.workspaceFolders;
-  if (folders && folders.length > 0) {
+  // Start once a folder exists — normally immediate; covers folder-less
+  // cold starts and folders added later. (In Restricted Mode the whole
+  // extension stays disabled until the workspace is trusted — by design.)
+  let pollingStarted = false;
+  const ensurePollingStarted = () => {
+    if (pollingStarted || !vscode.workspace.workspaceFolders || vscode.workspace.workspaceFolders.length === 0) {
+      return;
+    }
+    pollingStarted = true;
     const relative = readSettings(vscode).signalPath;
     context.subscriptions.push({ dispose: bridge.startPolling(relative) });
     bridge.prepareActivation(relative);
-  }
+  };
+  ensurePollingStarted();
+  context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(ensurePollingStarted));
 
   context.subscriptions.push(
     vscode.commands.registerCommand('simpleBrowserPush.showDemo', () =>

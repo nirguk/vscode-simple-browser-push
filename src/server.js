@@ -110,24 +110,34 @@ function createPreviewServer(readWorkspaceFile) {
 // The OS never reuses an in-use port, but a user (or their project
 // settings) may still keep specific ports clear for their own services.
 // Entries are numbers or "lo-hi" range strings, e.g. [5432, "8000-8010"].
+function parseForbiddenEntry(entry) {
+  if (typeof entry === 'number' && Number.isInteger(entry) && entry >= 1 && entry <= 65535) {
+    return [entry, entry];
+  }
+  if (typeof entry === 'string') {
+    const m = entry.trim().match(/^(\d{1,5})(?:-(\d{1,5}))?$/);
+    if (m) {
+      const lo = Number(m[1]);
+      const hi = m[2] ? Number(m[2]) : lo;
+      if (lo >= 1 && hi <= 65535 && lo <= hi) return [lo, hi];
+    }
+  }
+  return null;
+}
+
 function parseForbiddenPorts(entries) {
+  // Malformed entries are ignored: a typo must never break previewing.
+  // (bridge.js surfaces them once via a warning — see invalidForbiddenEntries.)
   const ranges = [];
   for (const entry of entries || []) {
-    if (typeof entry === 'number' && Number.isInteger(entry) && entry >= 1 && entry <= 65535) {
-      ranges.push([entry, entry]);
-    } else if (typeof entry === 'string') {
-      const m = entry.trim().match(/^(\d{1,5})(?:-(\d{1,5}))?$/);
-      if (m) {
-        const lo = Number(m[1]);
-        const hi = m[2] ? Number(m[2]) : lo;
-        if (lo >= 1 && hi <= 65535 && lo <= hi) {
-          ranges.push([lo, hi]);
-        }
-      }
-    }
-    // Anything else is ignored: a malformed setting must never break preview.
+    const parsed = parseForbiddenEntry(entry);
+    if (parsed) ranges.push(parsed);
   }
   return ranges;
+}
+
+function invalidForbiddenEntries(entries) {
+  return (entries || []).filter((entry) => parseForbiddenEntry(entry) === null);
 }
 
 function isForbidden(port, ranges) {
@@ -158,4 +168,4 @@ async function startPreviewServer(readWorkspaceFile, options = {}) {
   throw new Error(`simple-browser-push: no usable port after ${maxAttempts} tries (all user-forbidden)`);
 }
 
-module.exports = { createPreviewServer, startPreviewServer, safeRelativePath, contentTypeFor, isServablePath, isInsideDir, parseForbiddenPorts, isForbidden };
+module.exports = { createPreviewServer, startPreviewServer, safeRelativePath, contentTypeFor, isServablePath, isInsideDir, parseForbiddenPorts, isForbidden, invalidForbiddenEntries };

@@ -2,7 +2,7 @@
   "name": "simple-browser-push",
   "displayName": "Simple Browser Push",
   "description": "Zero-touch preview: an agent or script writes a signal file, and the page opens in a tracked panel the extension owns \u2014 served by the extension itself. No clicks, no port forwarding.",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "publisher": "nirguk",
   "author": {
     "name": "nirguk",
@@ -47,7 +47,7 @@
       },
       {
         "command": "simpleBrowserPush.openSettings",
-        "title": "Simple Browser Push: Open Settings (signal file, forbidden ports)"
+        "title": "Simple Browser Push: Open Settings"
       },
       {
         "command": "simpleBrowserPush.showDemo",
@@ -60,7 +60,7 @@
         "simpleBrowserPush.signalPath": {
           "type": "string",
           "default": ".vscode/preview-push.json",
-          "description": "Workspace-relative path of the signal file agents write to request a preview. Gitignore this file in your repo."
+          "description": "Workspace-relative signal file (forward slashes; leading ./ and backslashes are normalized; absolute paths fall back to the default). The extension only reads this file \u2014 writers must create parent directories themselves."
         },
         "simpleBrowserPush.forbiddenPorts": {
           "type": "array",

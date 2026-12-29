@@ -12,7 +12,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { parseSignal } = require('./signal');
-const { startPreviewServer, isInsideDir } = require('./server');
+const { startPreviewServer, isInsideDir, invalidForbiddenEntries } = require('./server');
 const { buildTutorialHtml, buildExampleReportHtml, buildTimedReportHtml, TIMED_REPORTS, TUTORIAL_PATH, REPORT_PATH } = require('./demo');
 const { createPanelManager } = require('./panels');
 const { readSettings } = require('./config');
@@ -43,8 +43,20 @@ function createBridge(vscode, deps = {}) {
 
   // --- serving -----------------------------------------------------------
 
+  const signalSegments = (signalPath) =>
+    String(signalPath).replaceAll('\\', '/').split('/').filter((s) => s && s !== '.');
+  const logPushFailure = (err) =>
+    console.error(`[simple-browser-push] push failed: ${err && err.message ? err.message : err}`);
+
   async function ensureServerUrl() {
     if (!serverBaseUrl) {
+      const settingsAtStart = readSettings(vscode);
+      const invalid = invalidForbiddenEntries(settingsAtStart.forbiddenPorts);
+      if (invalid.length && typeof vscode.window.showWarningMessage === 'function') {
+        Promise.resolve(vscode.window.showWarningMessage(
+          `Simple Browser Push: ignoring ${invalid.length} malformed forbiddenPorts entr${invalid.length === 1 ? 'y' : 'ies'}: ${invalid.map(String).join(', ')}`
+        )).catch(() => {});
+      }
       const start =
         deps.startServer ||
         (() => {
@@ -81,7 +93,7 @@ function createBridge(vscode, deps = {}) {
             }
           };
           return startPreviewServer(readWorkspaceFile, {
-            forbiddenPorts: readSettings(vscode).forbiddenPorts,
+            forbiddenPorts: settingsAtStart.forbiddenPorts,
           });
         });
       const started = start()
@@ -152,7 +164,7 @@ function createBridge(vscode, deps = {}) {
     if (!folders || folders.length === 0) {
       return { shown: false, reason: 'no-workspace' };
     }
-    const uri = vscode.Uri.joinPath(folders[0].uri, ...signalPath.split(path.sep));
+    const uri = vscode.Uri.joinPath(folders[0].uri, ...signalSegments(signalPath));
     let text;
     try {
       text = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
@@ -190,13 +202,13 @@ function createBridge(vscode, deps = {}) {
   function schedule(signalPath, reason) {
     if (debounce) clearTimeout(debounce);
     debounce = setTimeout(() => {
-      showFromSignalFile(signalPath, reason).catch(() => {});
+      showFromSignalFile(signalPath, reason).catch(logPushFailure);
     }, DEBOUNCE_MS);
   }
 
   function startPolling(signalPath, intervalMs = POLL_MS) {
     const timer = setInterval(() => {
-      showFromSignalFile(signalPath, 'poll').catch(() => {});
+      showFromSignalFile(signalPath, 'poll').catch(logPushFailure);
     }, intervalMs);
     return () => clearInterval(timer);
   }
@@ -222,7 +234,7 @@ function createBridge(vscode, deps = {}) {
   async function clearSignal(signalPath) {
     const folders = vscode.workspace.workspaceFolders;
     if (!folders || folders.length === 0) return { cleared: false };
-    const uri = vscode.Uri.joinPath(folders[0].uri, ...signalPath.split(path.sep));
+    const uri = vscode.Uri.joinPath(folders[0].uri, ...signalSegments(signalPath));
     try {
       await vscode.workspace.fs.delete(uri, { useTrash: false });
       return { cleared: true };
@@ -296,7 +308,15 @@ function createBridge(vscode, deps = {}) {
     const folders = vscode.workspace.workspaceFolders;
     if (!folders || folders.length === 0) return { shown: false, reason: 'no-workspace' };
     const relative = readSettings(vscode).signalPath;
-    const uri = vscode.Uri.joinPath(folders[0].uri, ...relative.split(path.sep));
+    const segments = signalSegments(relative);
+    if (segments.length > 1 && typeof vscode.workspace.fs.createDirectory === 'function') {
+      try {
+        await vscode.workspace.fs.createDirectory(
+          vscode.Uri.joinPath(folders[0].uri, ...segments.slice(0, -1))
+        );
+      } catch (_) { /* already exists */ }
+    }
+    const uri = vscode.Uri.joinPath(folders[0].uri, ...segments);
     const payload = JSON.stringify({
       path: REPORT_PATH,
       title: 'Example report (pushed by tutorial button)',

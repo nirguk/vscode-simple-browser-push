@@ -60,8 +60,15 @@ recommended). Two forms:
 | `path` | preferred | Workspace-relative file (e.g. `build/report.html`). The extension serves it itself on an ephemeral loopback port — no server, no forwarding. Traversal (`../`, absolute paths) is rejected. |
 | `url` | legacy | http(s) URL framed as-is — for an already-running dev server. Must be reachable from the VS Code host (forwarded port, Caddy route, …), and the site must allow framing (no `X-Frame-Options: DENY`). |
 | `title` | no | Panel/toast title. Defaults to the path or URL pathname. |
-| `ts` | no (recommended) | Dedupe identity with the target: the same `ts` + target never re-opens. Use a fresh value per push (seconds or ms). |
+| `ts` | no (recommended) | Dedupe identity with the target: the same `ts` + target never re-opens. Always use a fresh value per push (seconds or ms). Content/size/mtime are **not** in the key — editing a file in place under the same `ts` won't re-show (use *Show Last Pushed Preview*, or bump `ts`). Omitting `ts` dedupes on target alone. |
 | `openMode` | no | Per-push override: `"new"` (own panel) or `"replace"` (reuse ours). Invalid values are ignored; the setting remains authority. |
+
+> **Security callout:** `path` signals are served loopback-only from inside
+> the workspace (see [Security notes](#security-notes)). `url` signals make
+> *your machine* fetch and frame an arbitrary http(s) address — including
+> private/loopback ones (that's the point for dev servers). Only writers you
+> trust should be able to write the signal file; it is gitignored for this
+> reason among others.
 
 Rules enforced for you:
 
@@ -84,7 +91,7 @@ printf '{"path":"build/report.html","ts":%s}\n' "$(date +%s)" \
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `simpleBrowserPush.signalPath` | `.vscode/preview-push.json` | Workspace-relative signal file |
+| `simpleBrowserPush.signalPath` | `.vscode/preview-push.json` | Workspace-relative signal file. Forward slashes; leading `./` and backslashes normalized; absolute paths fall back to default. The extension only *reads* it — writers create parent directories |
 | `simpleBrowserPush.openMode` | `"replace"` | `replace`: reuse our most recent panel. `new`: a fresh panel per push |
 | `simpleBrowserPush.bringToFront` | `true` | Bring the pushed panel to front/focus it; `false` opens quietly beside your work |
 | `simpleBrowserPush.activationMode` | `"show-once"` | `restore` (signal = state) or `show-once` (signal = event) — see below |
@@ -184,6 +191,11 @@ built-in server is deliberately narrow:
 - Local workspaces get **canonical containment**: the realpath of the
   resolved file must still be inside the workspace, so a symlink cannot
   smuggle outside files to the loopback server.
+- *URL mode is a trusted-writer surface:* a `url` signal makes your machine
+  fetch and frame that address, including loopback/private ones (needed for
+  local dev servers). Anyone who can write the signal file can aim your
+  editor's network at internal services. Keep the signal file gitignored and
+  the workspace trusted — same posture as any agent-writable config.
 - *Residual risk, stated honestly:* in remote workspaces the VS Code API
   exposes no canonicalization, so containment there is string-level plus
   the extension allowlist. A malicious symlink inside a remote workspace
@@ -193,7 +205,9 @@ built-in server is deliberately narrow:
 
 ## Troubleshooting
 
-- **Nothing opens.** Confirm the extension is enabled and the window was
+- **Nothing at all (and no command in the palette).** In Restricted Mode
+  VS Code disables extensions until the workspace is trusted — trust it
+  and reload. Then confirm the extension is enabled and the window was
   reloaded after install (the command exists in the palette?). Check the
   signal path matches `signalPath`, the file is valid JSON with `path` or
   `url`, and its `ts` differs from the last push. Output panel →
@@ -206,8 +220,11 @@ built-in server is deliberately narrow:
   Code host — forward the devcontainer port (Ports tab; reloads may drop
   forwards) — and the site must permit framing. `path` signals have
   neither issue.
-- **Wrong port taken.** Declare it in `forbiddenPorts` and reload; the
-  policy is read at server start. The status-bar item shows the live port.
+- **Wrong port taken.** Declare it in `forbiddenPorts`. If the server
+  already started on that port, reload the window to move it (a running
+  server is never restarted mid-session, so open panels can't be stranded);
+  if startup *failed*, just fix the list — the next push retries with the
+  current settings. The status-bar item shows the live port.
 - **Panels piling up.** That's `openMode: new` by design. Switch to
   `replace` (setting or per-signal) and close the extras — ours only,
   via each panel's Close button.
@@ -215,9 +232,14 @@ built-in server is deliberately narrow:
 ## Development
 
 No build step, no runtime dependencies — plain JavaScript, tested with
-`node --test` against a fake `vscode` module. Runs as a UI extension
-(Simple Browser–adjacent UI lives on the desktop; the file server reads
-workspace files through VS Code's FS proxy).
+`node --test` against a fake `vscode` module. Runs as a **UI extension only**
+(`"extensionKind": ["ui"]`), deliberately: the server and panels must live
+on the desktop side, where webview UI exists and a loopback URL is
+reachable without port forwarding. A `workspace` host would bind its
+server *inside* the container — unreachable from the desktop browser
+without the very forwarding this extension exists to eliminate. Workspace
+files are read across the boundary via `vscode.workspace.fs`, proven live
+in devcontainer and SSH windows.
 
 Module map — one responsibility each:
 
@@ -255,7 +277,7 @@ exercised for real on first install.
    [Visual Studio Marketplace](https://marketplace.visualstudio.com/manage)
    (individual publishers are free).
 2. Create an Azure DevOps PAT with the Marketplace **publish** scope.
-3. `npm i -g @vscode/vsce && vsce login nirguk && vsce publish`
+3. `npx @vscode/vsce login nirguk && npx @vscode/vsce publish`  (or `npm i -g @vscode/vsce` once)
 
 History is in [CHANGELOG.md](CHANGELOG.md).
 

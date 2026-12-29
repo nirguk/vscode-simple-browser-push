@@ -384,3 +384,17 @@ test('a failed server start does not poison later pushes (retry with fresh setti
   assert.equal(second.shown, true, 'retry after fixing forbiddenPorts succeeds without reload');
   assert.equal(attempts, 2);
 });
+
+test('malformed forbiddenPorts entries warn once at server start', async () => {
+  const warnings = [];
+  const vscode = fakeVscode('{"path":"digest.html","ts":1}', { forbiddenPorts: ['abc', '9000-8000', 5432] });
+  vscode.window.showWarningMessage = async (msg) => { warnings.push(msg); };
+  const bridge = createBridge(vscode, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
+  });
+  await bridge.showFromSignalFile(SIGNAL, 'test');
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /abc/);
+  assert.match(warnings[0], /9000-8000/);
+});

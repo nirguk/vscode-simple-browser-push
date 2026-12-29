@@ -94,3 +94,17 @@ test('isInsideDir resolves .. and rejects escapes', () => {
   assert.equal(isInsideDir('/ws', path.resolve('/ws', '../etc/passwd')), false);
   assert.equal(isInsideDir('/ws', '/ws2/evil.html'), false, 'prefix sibling is not inside');
 });
+
+test('HEAD mirrors GET checks (allowlist enforced, empty body)', async () => {
+  const files = { 'ok.html': Buffer.from('<b>x</b>'), 'secret.bin': Buffer.from('no') };
+  const { server, baseUrl } = await startPreviewServer(async (rel) => files[rel] ?? null);
+  try {
+    const ok = await fetch(`${baseUrl}/ok.html`, { method: 'HEAD' });
+    assert.equal(ok.status, 200);
+    assert.equal(await ok.text(), '');
+    const denied = await fetch(`${baseUrl}/secret.bin`, { method: 'HEAD' });
+    assert.equal(denied.status, 403, 'HEAD must not bypass the allowlist');
+  } finally {
+    server.close();
+  }
+});
