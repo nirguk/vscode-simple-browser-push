@@ -13,7 +13,10 @@
 //   panels.js   — panel ownership/lifecycle (tracked by identity)
 //   panelHtml.js— panel chrome HTML (pure)
 //   demo.js     — tutorial + example report content (pure)
-//   bridge.js   — orchestration: signal → target → panel
+//   intake.js   — signal lifecycle: read/dedupe/poll/activate/clear
+//   fileServer.js— server resolution + workspace reader
+//   demoActions.js— tutorial buttons + orchestration sequence
+//   bridge.js   — composition: signal → target → panel policy
 //   extension.js— this file: activate(), commands, status bar, serializer
 //
 // Panels are OURS, identified structurally: our own viewType, tracked by

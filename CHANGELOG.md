@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.4
+
+- Refactor (no behaviour change): `bridge.js` split into focused modules —
+  `intake.js` (signal lifecycle/dedupe/polling), `fileServer.js` (server
+  resolution + workspace reader), `demoActions.js` (tutorial actions +
+  sequence driver), leaving `bridge.js` as composition + display policy
+  and `extension.js` as wiring only. Direct panel-manager tests added
+  (43 passing).
+- README module map updated to match.
+
+
 ## 0.5.3
 
 - Packaging: explicit clutter ignores; dropped the `src/**` allow-list

@@ -251,7 +251,10 @@ Module map — one responsibility each:
 | `src/panelHtml.js` | Panel chrome HTML (pure string building) |
 | `src/panels.js` | Panel ownership/lifecycle — the identity boundary |
 | `src/demo.js` | Tutorial + example/timed report content (pure) |
-| `src/bridge.js` | Orchestration: signal → target → panel; polling; demo sequence |
+| `src/intake.js` | Signal lifecycle: read/parse/dedupe (persisted), polling, activation philosophy, clearing |
+| `src/fileServer.js` | Server resolution: memoized start, workspace reader (demo virtual files, containment), forbidden-port warning |
+| `src/demoActions.js` | Tutorial button actions + orchestration sequence driver |
+| `src/bridge.js` | Composition root: signal → target → panel policy (deadlines, replace/new/keyed, bring-to-front) |
 | `src/extension.js` | VS Code wiring only: `activate()`, commands, status bar, serializer |
 
 Why polling instead of a file watcher? UI extensions don't reliably
