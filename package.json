@@ -2,7 +2,7 @@
   "name": "simple-browser-push",
   "displayName": "Simple Browser Push",
   "description": "Zero-touch preview: an agent or script writes a signal file, and the page opens in a tracked panel the extension owns \u2014 served by the extension itself. No clicks, no port forwarding.",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "publisher": "nirguk",
   "author": {
     "name": "nirguk",
@@ -52,6 +52,10 @@
       {
         "command": "simpleBrowserPush.showDemo",
         "title": "Simple Browser Push: Show Demo / Tutorial"
+      },
+      {
+        "command": "simpleBrowserPush.copyAgentInstructions",
+        "title": "Simple Browser Push: Copy Agent Instructions (for AGENTS.md)"
       }
     ],
     "configuration": {

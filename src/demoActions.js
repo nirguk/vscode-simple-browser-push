@@ -8,6 +8,7 @@
 const path = require('path');
 const { buildTutorialHtml, TIMED_REPORTS, TUTORIAL_PATH, REPORT_PATH } = require('./demo');
 const { readSettings } = require('./config');
+const { buildAgentInstructionsBlock } = require('./agentInstructions');
 const { signalSegments } = require('./intake');
 
 const OPEN_SETTINGS_QUERY = '@ext:nirguk.simple-browser-push';
@@ -31,6 +32,8 @@ function createDemoActions(vscode, { panels, showTarget, clearSignal, resetTimed
     } else if (act === 'clear-signal') {
       await clearSignal(readSettings(vscode).signalPath);
       await vscode.window.showInformationMessage('Preview signal cleared — nothing waiting to restore.');
+    } else if (act === 'copy-agent-instructions') {
+      await copyAgentInstructions();
     } else if (act === 'open-settings') {
       await vscode.commands.executeCommand('workbench.action.openSettings', OPEN_SETTINGS_QUERY);
     }
@@ -97,7 +100,17 @@ function createDemoActions(vscode, { panels, showTarget, clearSignal, resetTimed
     return { shown: true, url: REPORT_PATH };
   }
 
-  return { handle, runDemoSequence, showTutorial, writeDemoSignal };
+  // --- agent instructions (copy-only: we never write users' AGENTS.md) ---
+
+  async function copyAgentInstructions() {
+    await vscode.env.clipboard.writeText(buildAgentInstructionsBlock());
+    await vscode.window.showInformationMessage(
+      'Simple Browser Push: agent instructions copied — paste them into your AGENTS.md.'
+    );
+    return { copied: true };
+  }
+
+  return { handle, runDemoSequence, showTutorial, writeDemoSignal, copyAgentInstructions };
 }
 
 module.exports = { createDemoActions, OPEN_SETTINGS_QUERY };

@@ -115,6 +115,7 @@ function createBridge(vscode, deps = {}) {
     prepareActivation: intake.prepareActivation,
     clearSignal: intake.clearSignal,
     writeDemoSignal: demoActions.writeDemoSignal,
+    copyAgentInstructions: demoActions.copyAgentInstructions,
     schedule: intake.schedule,
     startPolling: intake.startPolling,
     adoptRestoredPanel: (panel, state) => panels.adoptRestored(panel, state),

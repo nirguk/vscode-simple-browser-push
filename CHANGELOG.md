@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0
+
+- Agent discoverability: **Copy Agent Instructions** command (palette +
+  tutorial button) copies a self-contained section for the user to paste
+  into their `AGENTS.md` — the extension never writes that file itself.
+  The identical block is embedded in the README with a suggestion that
+  agents reading the docs offer it up themselves. Signal schema, demo
+  queue via timed writes, and state-clearing duties included.
+
+
 ## 0.6.2
 
 - Demo polish (live feedback): timed reports no longer show big numeric

@@ -91,6 +91,16 @@ signal, and the morning digest is simply <em>there</em> when you open VS Code.</
 <div class="card"><b>Generated charts &amp; snapshots</b> — data scripts emit SVG/HTML pages; the agent pushes each one as it is made.</div>
 <div class="card"><b>Docs &amp; prototypes</b> — demos like this tutorial panel: presentational pages delivered by tooling, no server wrangling.</div>
 
+<h2>Teach your agent (one click)</h2>
+<p>Your coding agent cannot discover this extension by itself, and we cannot write its
+<code>AGENTS.md</code> for it. So the extension hands over the text:</p>
+<div class="row">
+  <button data-act="copy-agent-instructions">Copy agent instructions</button>
+</div>
+<p class="small">Copy puts a self-contained section (signal schema, demo queue, state hygiene) on your
+clipboard to paste into your <code>AGENTS.md</code> yourself — we never write that file for you.
+The identical block also lives in the README, so an agent that reads the docs can offer it up itself.</p>
+
 <h2>State vs. events — pick your philosophy</h2>
 <p>The signal file can mean two things, and <code>simpleBrowserPush.activationMode</code> chooses which:</p>
 <ul>

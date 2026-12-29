@@ -86,6 +86,11 @@ function activate(context) {
     )
   );
   context.subscriptions.push(
+    vscode.commands.registerCommand('simpleBrowserPush.copyAgentInstructions', () =>
+      bridge.copyAgentInstructions()
+    )
+  );
+  context.subscriptions.push(
     vscode.commands.registerCommand('simpleBrowserPush.openSettings', () =>
       vscode.commands.executeCommand('workbench.action.openSettings', '@ext:nirguk.simple-browser-push')
     )
