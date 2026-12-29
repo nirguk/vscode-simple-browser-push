@@ -87,7 +87,7 @@ function createBridge(vscode, deps = {}) {
         signal.path ? { path: signal.path } : { url: signal.url },
         signal.title,
         reason,
-        { forceMode: signal.openMode }
+        { forceMode: signal.openMode, panelKey: signal.panelKey }
       ),
   });
 

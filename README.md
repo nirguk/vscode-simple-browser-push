@@ -62,6 +62,7 @@ recommended). Two forms:
 | `title` | no | Panel/toast title. Defaults to the path or URL pathname. |
 | `ts` | no (recommended) | Dedupe identity with the target: the same `ts` + target never re-opens. Always use a fresh value per push (seconds or ms). Content/size/mtime are **not** in the key — editing a file in place under the same `ts` won't re-show (use *Show Last Pushed Preview*, or bump `ts`). Omitting `ts` dedupes on target + the signal file's size/mtime, so an in-place edit re-shows while an untouched signal still dedupes. |
 | `openMode` | no | Per-push override: `"new"` (own panel) or `"replace"` (reuse ours). Invalid values are ignored; the setting remains authority. |
+| `panelKey` | no | Address one specific panel this extension created earlier (the push navigates/reveals *that* panel — repush-to-front). `[A-Za-z0-9_-]{1,64}`; part of the dedupe identity. |
 
 > **Security callout:** `path` signals are served loopback-only from inside
 > the workspace (see [Security notes](#security-notes)). `url` signals make
@@ -202,6 +203,23 @@ built-in server is deliberately narrow:
   could thus be served to loopback readers. If that matters for your
   threat model, keep untrusted symlinks out of the workspace — the same
   advice as for any file server rooted in a workspace.
+
+### Driver demo (agent-orchestrated, not a simulation)
+
+The tutorial's orchestration button is a simulation: the extension's own
+timers do the repushing. The true demo inverts that — a terminal process
+(the agent) owns the schedule and the extension only reacts to signal
+writes, including panelKey-addressed repushes:
+
+```bash
+./demo/orchestrate.sh /path/to/workspace   # repo checkout required; not in the .vsix
+```
+
+It writes timed signals opening Reports 1·2·3 (keyed panels, live
+deadline countdowns), then repushes Report 2 to the front and Report 1
+after it — no clicks anywhere. Writes are spaced beyond the 1.5 s poll
+interval so none are coalesced. This is the shape a real agent uses:
+its own clock, the signal file as the only channel.
 
 ## Troubleshooting
 

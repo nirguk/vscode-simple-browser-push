@@ -62,6 +62,9 @@ only exists in integrated terminals. This extension closes that gap with one tin
   <button data-act="open-settings" class="ghost">Open settings</button>
   <button data-act="clear-signal" class="ghost">Clear waiting signal (dismiss state)</button>
 </div>
+<p class="small"><b>Button 4 note:</b> that sequence is a <i>simulation</i> — the extension's own
+timers do the repushing. The true version is driven from a terminal by an agent writing signals
+on a schedule: <code>demo/orchestrate.sh</code> in the repo (see README, “Driver demo”).</p>
 <p class="small"><b>Button 4 timeline:</b> three differently themed reports open at once, each with a live
 countdown in the page (Report 3: 3→0, Report 2: 6→0, Report 1: 9→0). The extension is the
 conductor: after 3 s it repushes <b>Report 2</b> to the front (fresh content, revealed), and after

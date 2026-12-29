@@ -436,3 +436,24 @@ test('activation retries until the signal file is readable (remote-ready race)',
   assert.ok(reads >= 3, `expected retries, got ${reads} reads`);
   assert.equal(vscode.panels.length, 1, 'late activation read still shows');
 });
+
+test('a signal with panelKey repushes exactly that panel to the front', async () => {
+  let text = '{"path":"demo/report1.html","panelKey":"demo1","ts":1}';
+  const vscode = fakeVscode(text);
+  vscode.workspace.fs.readFile = async () => Buffer.from(text);
+  const bridge = createBridge(vscode, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
+  });
+  await bridge.showFromSignalFile(SIGNAL, 'open1');
+  text = '{"path":"demo/report2.html","panelKey":"demo2","ts":2}';
+  await bridge.showFromSignalFile(SIGNAL, 'open2');
+  assert.equal(vscode.panels.length, 2);
+  vscode.panels.forEach((p) => { p.revealedWith = undefined; });
+
+  text = '{"path":"demo/report1.html","panelKey":"demo1","ts":3}';
+  await bridge.showFromSignalFile(SIGNAL, 'repush1');
+  assert.equal(vscode.panels.length, 2, 'repush reuses the keyed panel, no duplicate');
+  assert.deepEqual(vscode.panels[0].revealedWith, [undefined, false], 'Report 1 brought to front');
+  assert.equal(vscode.panels[1].revealedWith, undefined, 'Report 2 untouched');
+});

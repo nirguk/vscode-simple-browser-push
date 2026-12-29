@@ -46,3 +46,12 @@ test('openMode override is accepted when valid, ignored otherwise', () => {
   assert.equal(parseSignal('{"path":"a.html","openMode":"sideways"}').openMode, undefined);
   assert.equal(parseSignal('{"path":"a.html"}').openMode, undefined);
 });
+
+test('panelKey is accepted when well-formed, ignored otherwise', () => {
+  assert.equal(parseSignal('{"path":"a.html","panelKey":"demo2"}').panelKey, 'demo2');
+  assert.equal(parseSignal('{"path":"a.html","panelKey":"bad key!"}').panelKey, undefined);
+  assert.equal(parseSignal('{"path":"a.html","panelKey":""}').panelKey, undefined);
+  const keyed = parseSignal('{"path":"a.html","ts":5,"panelKey":"demo2"}');
+  const plain = parseSignal('{"path":"a.html","ts":5}');
+  assert.notEqual(keyed.key, plain.key, 'panelKey is part of dedupe identity');
+});

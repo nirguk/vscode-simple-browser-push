@@ -11,13 +11,21 @@
 //   { "url": "https://example.com/page.html", ... }   // legacy: opened as-is
 //
 // Either form may carry "openMode": "new" | "replace" as a per-push
-// override of the setting (anything else is ignored).
+// override of the setting, and "panelKey": "<id>" to address one specific
+// panel this extension created earlier (repush-to-front). Anything
+// unrecognized is ignored.
 //
 // parseSignal returns null for anything unusable (half-written file,
 // missing/non-http(s) URL) so the caller can simply ignore that write —
 // the next write will be parsed afresh.
 
 'use strict';
+
+function parsePanelKey(data) {
+  return typeof data.panelKey === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(data.panelKey)
+    ? data.panelKey
+    : undefined;
+}
 
 function parseOpenMode(data) {
   return data.openMode === 'new' || data.openMode === 'replace' ? data.openMode : undefined;
@@ -48,8 +56,9 @@ function parseSignal(text) {
       // Optional per-push override of the openMode setting. Anything
       // unrecognized is dropped — settings remain the authority.
       openMode: parseOpenMode(data),
+      panelKey: parsePanelKey(data),
       // Dedupe identity: the same write must not re-open the browser tab.
-      key: `${data.ts ?? ''}|path:${relPath}`,
+      key: `${data.ts ?? ''}|path:${relPath}${parsePanelKey(data) ? `|key:${parsePanelKey(data)}` : ''}`,
     };
   }
   if (typeof data.url !== 'string') {
@@ -69,7 +78,8 @@ function parseSignal(text) {
     ts: data.ts ?? null,
     title: title || parsed.pathname,
     openMode: parseOpenMode(data),
-    key: `${data.ts ?? ''}|${data.url}`,
+    panelKey: parsePanelKey(data),
+    key: `${data.ts ?? ''}|${data.url}${parsePanelKey(data) ? `|key:${parsePanelKey(data)}` : ''}`,
   };
 }
 

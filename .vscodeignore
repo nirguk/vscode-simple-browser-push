@@ -12,3 +12,5 @@ coverage/**
 .DS_Store
 .gitignore
 CHANGELOG.md
+# Agent demo driver (repo-only, not runtime)
+demo/**

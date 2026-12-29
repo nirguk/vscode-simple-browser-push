@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+- Signals may carry `"panelKey"`: address one specific panel this
+  extension created earlier (agent-driven repush-to-front), folded into
+  the dedupe identity. Invalid keys are ignored.
+- True agent demo: `demo/orchestrate.sh` (repo-only, excluded from the
+  .vsix) drives the Reports 1-2-3 sequence purely by timed signal
+  writes — the in-extension button sequence remains as a simulation.
+
+
 ## 0.5.7
 
 - Fix/diagnose: restore-on-activation could silently no-show after a window
