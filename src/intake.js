@@ -47,9 +47,20 @@ function createSignalIntake(vscode, { stateStore, onSignal }) {
     }
     const signal = parseSignal(text);
     if (!signal) return { reason: 'unusable-signal' };
-    if (signal.key === lastShownKey) return { reason: 'duplicate' };
-    lastShownKey = signal.key; // reserve: concurrent polls dedupe
-    return { signal };
+    // Dedupe key: explicit ts + target normally. Without ts, fold in the
+    // signal file's size+mtime so editing it in place counts as a new push
+    // after reloads too (persisted key includes them), while an untouched
+    // ts-less signal still dedupes forever.
+    let effectiveKey = signal.key;
+    if (signal.ts === null && typeof vscode.workspace.fs.stat === 'function') {
+      try {
+        const stat = await vscode.workspace.fs.stat(uri);
+        effectiveKey = `${signal.key}|${stat.size}:${stat.mtime}`;
+      } catch (_) { /* target-only key remains */ }
+    }
+    if (effectiveKey === lastShownKey) return { reason: 'duplicate' };
+    lastShownKey = effectiveKey; // reserve: concurrent polls dedupe
+    return { signal, key: effectiveKey };
   }
 
   // Persist after a successful show; roll back on failure so the same
@@ -71,10 +82,10 @@ function createSignalIntake(vscode, { stateStore, onSignal }) {
     try {
       result = await onSignal(read.signal, reason);
     } catch (err) {
-      rollbackSignal(read.signal.key);
+      rollbackSignal(read.key);
       throw err;
     }
-    commitSignal(read.signal.key);
+    commitSignal(read.key);
     return result;
   }
 

@@ -398,3 +398,22 @@ test('malformed forbiddenPorts entries warn once at server start', async () => {
   assert.match(warnings[0], /abc/);
   assert.match(warnings[0], /9000-8000/);
 });
+
+test('ts-less signals dedupe on size+mtime: in-place edits re-show, repeats do not', async () => {
+  let stat = { size: 40, mtime: 1000 };
+  const vscode = fakeVscode('{"path":"digest.html"}');
+  vscode.workspace.fs.stat = async () => stat;
+  const bridge = createBridge(vscode, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
+  });
+
+  const first = await bridge.showFromSignalFile(SIGNAL, 'first');
+  assert.equal(first.shown, true);
+  const repeat = await bridge.showFromSignalFile(SIGNAL, 'repeat');
+  assert.equal(repeat.reason, 'duplicate', 'unchanged ts-less signal dedupes');
+
+  stat = { size: 52, mtime: 2000 }; // agent edits the signal in place, no ts
+  const edited = await bridge.showFromSignalFile(SIGNAL, 'edited');
+  assert.equal(edited.shown, true, 'edited ts-less signal is a new push');
+});

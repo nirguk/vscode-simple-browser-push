@@ -43,6 +43,7 @@ function parseSignal(text) {
     const relPath = segments.join('/');
     return {
       path: relPath,
+      ts: data.ts ?? null,
       title: title || relPath,
       // Optional per-push override of the openMode setting. Anything
       // unrecognized is dropped — settings remain the authority.
@@ -65,6 +66,7 @@ function parseSignal(text) {
   }
   return {
     url: data.url,
+    ts: data.ts ?? null,
     title: title || parsed.pathname,
     openMode: parseOpenMode(data),
     key: `${data.ts ?? ''}|${data.url}`,
