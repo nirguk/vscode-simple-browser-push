@@ -1,6 +1,10 @@
-<p align="center"><img src="https://raw.githubusercontent.com/nirguk/vscode-simple-browser-push/256685bcb40ce578869bb6e8639d51d8c31dfe0d/assets/zero-touch-512.png" width="220" alt="Simple Browser Push artwork: a robot signalling zero-touch, with an arrow to an eye"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/nirguk/vscode-simple-browser-push/256685bcb40ce578869bb6e8639d51d8c31dfe0d/assets/zero-touch-512.png" width="220" alt="Zero-Touch Simple Browser Push artwork: a robot signalling zero-touch, with an arrow to an eye"></p>
 
-# Simple Browser Push for VS Code
+# Zero-Touch Simple Browser Push for VS Code
+
+> *Zero-Touch Simple Browser Push for VS Code* — referred to in this documentation
+> and in code, where context makes a concise choice preferable, also as **ZT**,
+> **Zero Touch**, or **Simple Browser Push**.
 
 **Zero-touch preview for agent-written output.** Your coding agent or script
 writes one tiny JSON file into the workspace; this extension polls for it,
