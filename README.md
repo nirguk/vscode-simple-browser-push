@@ -94,7 +94,7 @@ printf '{"path":"build/report.html","ts":%s}\n' "$(date +%s)" \
 | `simpleBrowserPush.signalPath` | `.vscode/preview-push.json` | Workspace-relative signal file (forward slashes; leading `./` and backslashes normalized; absolute paths fall back to default). The extension only *reads* it — writers create parent directories themselves |
 | `simpleBrowserPush.openMode` | `"replace"` | `replace`: reuse our most recent panel. `new`: a fresh panel per push |
 | `simpleBrowserPush.bringToFront` | `true` | Bring the pushed panel to front/focus it; `false` opens quietly beside your work |
-| `simpleBrowserPush.activationMode` | `"show-once"` | `restore` (signal = state) or `show-once` (signal = event) — see below |
+| `simpleBrowserPush.activationMode` | `"restore"` | `restore` (signal = state) or `show-once` (signal = event) — see below |
 | `simpleBrowserPush.forbiddenPorts` | `[]` | Ports/ranges the built-in server must never take, even if free |
 
 ### Seeing and changing settings
@@ -120,11 +120,11 @@ each push overwrites it; deleting it is the dismissal (the tutorial's
 “Clear waiting signal” button, or `rm .vscode/preview-push.json`). What
 activation *means* is the user's setting:
 
-- **`restore`** — the signal is *state*: “show this until replaced.” It is
-  re-shown on every window activation/reload, so preview context survives
-  restarts. Hygiene: replace per push, clear when done; nothing stale
-  survives a clear.
-- **`show-once`** *(default)* — the signal is an *event*: each distinct
+- **`restore`** *(default)* — the signal is *state*: “show this until
+  replaced.” It is re-shown on every window activation/reload, so preview
+  context survives restarts. Hygiene: replace per push, clear when done;
+  nothing stale survives a clear.
+- **`show-once`** — the signal is an *event*: each distinct
   signal shows exactly once, with dedupe persisted across reloads. A
   signal written while the window was closed still shows on next
   activation (never-shown is not stale). Use this when a closed preview

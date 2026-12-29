@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.6
+
+- Default activation philosophy flipped to state-based: `activationMode`
+  now defaults to `restore` (waiting signal re-shown on activation until
+  replaced or cleared by the agent). `show-once` remains opt-in. Live-test
+  proven in a devcontainer window: show-once leg stayed gone across reload;
+  restore leg brought the waiting page back.
+
+
 ## 0.5.5
 
 - Dedupe: ts-less signals now key on target + signal-file size/mtime, so
