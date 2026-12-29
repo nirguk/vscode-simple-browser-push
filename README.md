@@ -36,7 +36,7 @@ From the marketplace (once published):
 From a `.vsix` (local build, see Development):
 
 ```bash
-code --install-extension simple-browser-push-0.1.0.vsix
+code --install-extension simple-browser-push-0.2.0.vsix
 ```
 
 ## Use it from your agent or script
@@ -44,12 +44,13 @@ code --install-extension simple-browser-push-0.1.0.vsix
 Write the signal file (atomic write recommended). Schema:
 
 ```json
-{ "url": "http://localhost:8317/2026-12-29.html", "title": "Daily digest", "ts": 1798541571 }
+{ "path": "sweep/digest/2026-12-29.html", "title": "Daily digest", "ts": 1798541571 }
 ```
 
 | Field   | Required | Meaning                                                        |
 |---------|----------|----------------------------------------------------------------|
-| `url`   | yes      | http(s) URL to open in Simple Browser                          |
+| `path`  | preferred| Workspace-relative file; the extension serves it on an ephemeral loopback port (no port forwarding, ever) |
+| `url`   | legacy   | http(s) URL opened as-is (e.g. an already-running dev server) |
 | `title` | no       | Shown in the confirmation toast; defaults to the URL path      |
 | `ts`    | no       | Dedupe key with `url` — the same write never re-opens the tab  |
 
@@ -57,15 +58,17 @@ Rules the extension enforces: non-http(s) and malformed signals are ignored
 (so a half-written file is harmless — the next complete write wins);
 repeated identical signals are deduplicated; bursts of writes are debounced.
 
-The URL must be reachable from the VS Code host (a forwarded devcontainer
-port, a local server, a Caddy route — your choice). Gitignore the signal
-file in your repo.
+With `path`, nothing else is needed: the extension hosts the file itself
+(loopback only, workspace paths only — see `src/server.js`). With legacy
+`url`, the URL must be reachable from the VS Code host (a forwarded
+devcontainer port, a local server, a Caddy route — your choice).
+Gitignore the signal file in your repo.
 
 Minimal shell example:
 
 ```bash
 mkdir -p .vscode
-printf '{"url":"http://localhost:8000/report.html","ts":%s}\n' "$(date +%s)" \
+printf '{"path":"build/report.html","ts":%s}\n' "$(date +%s)" \
   > .vscode/preview-push.json.tmp && mv .vscode/preview-push.json.tmp .vscode/preview-push.json
 ```
 
@@ -74,14 +77,62 @@ printf '{"url":"http://localhost:8000/report.html","ts":%s}\n' "$(date +%s)" \
 | Setting                          | Default                    | Meaning                       |
 |----------------------------------|----------------------------|-------------------------------|
 | `simpleBrowserPush.signalPath`   | `.vscode/preview-push.json`| Workspace-relative signal file|
+| `simpleBrowserPush.forbiddenPorts` | `[]`                       | Ports/ranges (e.g. `[5432, "8000-8010"]`) the server must never take, even if free |
 
 Command: **Simple Browser Push: Show Last Pushed Preview** re-opens the most
 recent signal (e.g. after the preview tab was closed).
 
+### Seeing and changing settings
+
+Three ways in, in order of discoverability:
+
+1. **Extensions view → Simple Browser Push → gear icon → Extension
+   Settings** — VS Code generates this form from the manifest; it is the
+   same editor for `signalPath` and `forbiddenPorts` (add/remove rows).
+2. **Command Palette → “Simple Browser Push: Open Settings”** — jumps
+   straight to that filtered settings page.
+3. **Status bar** — once the server is running, an eye-icon item shows the
+   live port (e.g. `$(eye) Preview Push :54321`); clicking it opens the
+   same settings page.
+
+On the Marketplace *web* page the listing is read-only by design — settings
+affordances exist in the VS Code client, which is where they matter.
+
+### Forbidden ports
+
+Forbidden ports are a *user* declaration, so they live in settings — not in
+the signal file an agent writes. The OS picks an ephemeral port; if it lands
+in your forbidden list the extension closes that listener and picks another
+(up to 10 tries), because "free" is not the same as "acceptable to take".
+
+Example — keep your database and a reserved range clear, in the workspace's
+`.vscode/settings.json` (committed and reviewable), or in your user settings
+to override it on this machine (VS Code settings precedence applies):
+
+```json
+{
+  "simpleBrowserPush.forbiddenPorts": [5432, "8000-8010"]
+}
+```
+
+Fine print, all of it deliberate:
+
+- Entries are ports (`5432`) or inclusive ranges (`"8000-8010"`). Malformed
+  entries are ignored — a typo can never break previewing.
+- The policy is read when the preview server starts (first `path` signal of
+  the session), not re-read per push. Change it and reload the window.
+- If ten consecutive picks all land in forbidden territory (in practice:
+  they forbid everything), the push fails with an error naming the cause,
+  rather than quietly taking a port you reserved.
+- This governs only ports the extension *chooses*. It cannot stop other
+  programs from taking ports, and the OS already prevents it taking any
+  port in active use.
+
 ## Development
 
 No build step, no dependencies — plain JavaScript (`src/extension.js` is a
-thin, dependency-injected VS Code adapter; `src/signal.js` is pure logic).
+thin, dependency-injected VS Code adapter; `src/signal.js` and
+`src/server.js` are pure/host-agnostic logic).
 Runs as a UI extension, so Simple Browser (a UI-side built-in) is always
 available to it.
 

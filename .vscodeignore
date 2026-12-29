@@ -4,6 +4,7 @@ test/**
 src/**
 !src/extension.js
 !src/signal.js
+!src/server.js
 .gitignore
 CHANGELOG.md
 node_modules/**

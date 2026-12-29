@@ -2,7 +2,7 @@
   "name": "simple-browser-push",
   "displayName": "Simple Browser Push",
   "description": "Zero-touch preview: an agent or script writes a signal file, and the URL opens in VS Code's built-in Simple Browser. No clicks.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": "nirguk",
   "author": {
     "name": "nirguk",
@@ -44,6 +44,10 @@
       {
         "command": "simpleBrowserPush.showLast",
         "title": "Simple Browser Push: Show Last Pushed Preview"
+      },
+      {
+        "command": "simpleBrowserPush.openSettings",
+        "title": "Simple Browser Push: Open Settings (signal file, forbidden ports)"
       }
     ],
     "configuration": {
@@ -53,6 +57,17 @@
           "type": "string",
           "default": ".vscode/preview-push.json",
           "description": "Workspace-relative path of the signal file agents write to request a preview. Gitignore this file in your repo."
+        },
+        "simpleBrowserPush.forbiddenPorts": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "default": [],
+          "description": "Ports (or ranges like \"8000-8010\") the preview server must never take, even if free. The OS picks an ephemeral port; forbidden ones are skipped and another is chosen."
         }
       }
     }

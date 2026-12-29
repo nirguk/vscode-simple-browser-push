@@ -96,3 +96,25 @@ test('startPolling notices a newly written signal without any command', async ()
     ['http://localhost:1/first.html', 'http://localhost:1/second.html']
   );
 });
+
+test('a path signal is served by the extension server and opened', async () => {
+  const vscode = fakeVscode('{"path":"sweep/digest/day.html","title":"day","ts":5}');
+  const bridge = createBridge(vscode, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+  });
+  const shown = await bridge.showFromSignalFile('.vscode/preview-push.json', 'path-test');
+  assert.equal(shown.shown, true);
+  assert.equal(shown.url, 'http://127.0.0.1:54321/sweep/digest/day.html');
+  assert.deepEqual(vscode.calls, [['simpleBrowser.show', 'http://127.0.0.1:54321/sweep/digest/day.html']]);
+});
+
+test('onShow hook reports the served URL (status-bar affordance)', async () => {
+  const seen = [];
+  const vscode = fakeVscode('{"path":"a/b.html","ts":3}');
+  const bridge = createBridge(vscode, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    onShow: (url) => seen.push(url),
+  });
+  await bridge.showFromSignalFile('.vscode/preview-push.json', 'test');
+  assert.deepEqual(seen, ['http://127.0.0.1:54321/a/b.html']);
+});

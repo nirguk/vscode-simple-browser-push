@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0
+
+- Path signals are served by the extension itself on an ephemeral loopback
+  port (`src/server.js`): no container server, no port forwarding, no fixed
+  port to claim or lose on window reload. Legacy `{url}` signals still work.
+- Server: loopback-only, GET only, workspace-traversal rejected, no-store.
+- `simpleBrowserPush.forbiddenPorts` setting: user-declared ports/ranges the
+  server must never take; forbidden picks are closed and retried.
+- Affordances: **Open Settings** command jumps to this extension's settings
+  (signal file, forbidden ports); a status-bar item shows the live preview
+  port once serving and opens those settings on click.
+- Proven live 2026-12-29 in a devcontainer window: a path signal written by
+  an external agent opened, self-served, with no user action.
+
 ## 0.1.1
 
 - Poll the signal file every 1.5 s instead of watching it. UI extensions do

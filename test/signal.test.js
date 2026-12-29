@@ -28,3 +28,15 @@ test('falls back to the URL path as title', () => {
   const s = parseSignal('{"url":"https://example.com/a/b.html"}');
   assert.equal(s.title, '/a/b.html');
 });
+
+test('parses a path signal (preferred form)', () => {
+  const s = parseSignal('{"path":"sweep/digest/2026-12-29.html","ts":9}');
+  assert.equal(s.path, 'sweep/digest/2026-12-29.html');
+  assert.equal(s.key, '9|path:sweep/digest/2026-12-29.html');
+});
+
+test('rejects absolute and traversing paths', () => {
+  assert.equal(parseSignal('{"path":"/etc/passwd"}'), null);
+  assert.equal(parseSignal('{"path":"../secret.html"}'), null);
+  assert.equal(parseSignal('{"path":"a/../../b.html"}'), null);
+});

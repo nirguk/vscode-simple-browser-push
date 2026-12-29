@@ -4,9 +4,11 @@
 // A signal is a small JSON file an agent (or any script) writes into the
 // workspace, e.g. .vscode/preview-push.json:
 //
-//   { "url": "http://localhost:8317/2026-12-29.html",
+//   { "path": "sweep/digest/2026-12-29.html",   // preferred: extension serves it
 //     "title": "2026-12-29",          // optional, shown in a toast
-//     "ts": 1798541571 }              // optional, dedupe key with the url
+//     "ts": 1798541571 }              // optional, dedupe key with the target
+//
+//   { "url": "https://example.com/page.html", ... }   // legacy: opened as-is
 //
 // parseSignal returns null for anything unusable (half-written file,
 // missing/non-http(s) URL) so the caller can simply ignore that write —
@@ -21,7 +23,25 @@ function parseSignal(text) {
   } catch (_) {
     return null;
   }
-  if (!data || typeof data.url !== 'string') {
+  if (!data || typeof data !== 'object') {
+    return null;
+  }
+  const title = typeof data.title === 'string' && data.title ? data.title : null;
+  if (typeof data.path === 'string' && data.path) {
+    // Workspace-relative only: no absolute paths, no traversal.
+    const segments = data.path.split('/').filter((s) => s !== '' && s !== '.');
+    if (segments.length === 0 || segments.some((s) => s === '..') || data.path.startsWith('/') || data.path.includes('\\')) {
+      return null;
+    }
+    const relPath = segments.join('/');
+    return {
+      path: relPath,
+      title: title || relPath,
+      // Dedupe identity: the same write must not re-open the browser tab.
+      key: `${data.ts ?? ''}|path:${relPath}`,
+    };
+  }
+  if (typeof data.url !== 'string') {
     return null;
   }
   let parsed;
@@ -35,8 +55,7 @@ function parseSignal(text) {
   }
   return {
     url: data.url,
-    title: typeof data.title === 'string' && data.title ? data.title : parsed.pathname,
-    // Dedupe identity: the same write must not re-open the browser tab.
+    title: title || parsed.pathname,
     key: `${data.ts ?? ''}|${data.url}`,
   };
 }

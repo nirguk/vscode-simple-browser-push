@@ -8,7 +8,10 @@
 // Fix, in one idea: the agent writes a tiny signal file into the workspace
 // (default .vscode/preview-push.json, schema in src/signal.js); this
 // extension notices it and opens the URL in VS Code's built-in Simple
-// Browser. No clicks, no focus tricks, no server of its own.
+// Browser. No clicks, no focus tricks. Preferred signals carry a workspace
+// path, which the extension serves itself on an ephemeral loopback port
+// (see src/server.js) — no container server, no port forwarding, ever.
+// Legacy {url} signals are still honoured as-is.
 //
 // "Notices" is polling, deliberately: this is a UI extension, and UI
 // extensions do not reliably receive FileSystemWatcher events for remote
@@ -27,14 +30,38 @@
 
 const path = require('path');
 const { parseSignal } = require('./signal');
+const { startPreviewServer } = require('./server');
 
 const SHOW_COMMAND = 'simpleBrowser.show'; // built-in Simple Browser (verified in microsoft/vscode)
 const DEFAULT_SIGNAL_PATH = path.join('.vscode', 'preview-push.json');
 const DEBOUNCE_MS = 150;
 
-function createBridge(vscode) {
+function createBridge(vscode, deps = {}) {
   let lastShownKey = '';
   let debounce = null;
+  let serverBaseUrl = null; // memoized promise<string> once started
+
+  async function ensureServerUrl() {
+    if (!serverBaseUrl) {
+      const start = deps.startServer || (() => {
+        const folders = vscode.workspace.workspaceFolders;
+        const readWorkspaceFile = async (relPath) => {
+          try {
+            const uri = vscode.Uri.joinPath(folders[0].uri, ...relPath.split('/'));
+            return Buffer.from(await vscode.workspace.fs.readFile(uri));
+          } catch (_) {
+            return null;
+          }
+        };
+        const forbiddenPorts = vscode.workspace
+          .getConfiguration('simpleBrowserPush')
+          .get('forbiddenPorts');
+        return startPreviewServer(readWorkspaceFile, { forbiddenPorts });
+      });
+      serverBaseUrl = start().then(({ baseUrl }) => baseUrl);
+    }
+    return serverBaseUrl;
+  }
 
   async function showFromSignalFile(signalPath, reason) {
     const folders = vscode.workspace.workspaceFolders;
@@ -59,12 +86,18 @@ function createBridge(vscode) {
       return { shown: false, reason: 'duplicate' };
     }
     lastShownKey = signal.key;
-    console.log(`[simple-browser-push] ${reason}: opening ${signal.url}`);
-    await vscode.commands.executeCommand(SHOW_COMMAND, signal.url);
+    const url = signal.path
+      ? `${await ensureServerUrl()}/${signal.path.split('/').map(encodeURIComponent).join('/')}`
+      : signal.url;
+    console.log(`[simple-browser-push] ${reason}: opening ${url}`);
+    await vscode.commands.executeCommand(SHOW_COMMAND, url);
+    if (deps.onShow) {
+      deps.onShow(url);
+    }
     await vscode.window.showInformationMessage(
       `Preview pushed: ${signal.title}`
     );
-    return { shown: true, url: signal.url };
+    return { shown: true, url };
   }
 
   function schedule(signalPath, reason) {
@@ -100,7 +133,24 @@ function signalPathSetting(vscode) {
 
 function activate(context) {
   const vscode = require('vscode');
-  const bridge = createBridge(vscode);
+
+  // Status bar affordance: shows the live preview port once serving;
+  // clicking it jumps to this extension's settings (see below).
+  const statusBarItem = vscode.window.createStatusBarItem(
+    vscode.StatusBarAlignment.Left,
+    100
+  );
+  statusBarItem.command = 'simpleBrowserPush.openSettings';
+  statusBarItem.tooltip = 'Simple Browser Push: click to change settings (forbidden ports, signal file)';
+  context.subscriptions.push(statusBarItem);
+
+  const bridge = createBridge(vscode, {
+    onShow: (url) => {
+      const port = new URL(url).port;
+      statusBarItem.text = port ? `$(eye) Preview Push :${port}` : '$(eye) Preview Push';
+      statusBarItem.show();
+    },
+  });
   const folders = vscode.workspace.workspaceFolders;
   if (folders && folders.length > 0) {
     const relative = signalPathSetting(vscode);
@@ -109,6 +159,11 @@ function activate(context) {
     // Honour a signal an agent wrote before this window opened.
     bridge.schedule(relative, 'activation');
   }
+  context.subscriptions.push(
+    vscode.commands.registerCommand('simpleBrowserPush.openSettings', () =>
+      vscode.commands.executeCommand('workbench.action.openSettings', '@ext:nirguk.simple-browser-push')
+    )
+  );
   context.subscriptions.push(
     vscode.commands.registerCommand(
       'simpleBrowserPush.showLast',
