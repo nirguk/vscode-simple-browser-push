@@ -1,7 +1,8 @@
 # Changelog
 
-## 0.7.4
+## 1.0.0
 
+- First public release (supersedes the unpublished 0.7.4 cut).
 - Pre-publication review fixes (no feature changes):
   - Security: the preview server rejects foreign `Host` headers
     (DNS-rebinding defence), refuses traversal attempts at the HTTP
