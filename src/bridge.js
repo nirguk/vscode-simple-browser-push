@@ -81,6 +81,7 @@ function createBridge(vscode, deps = {}) {
 
   const intake = createSignalIntake(vscode, {
     stateStore: deps.stateStore,
+    activationRetryDelaysMs: deps.activationRetryDelaysMs,
     onSignal: (signal, reason) =>
       showTarget(
         signal.path ? { path: signal.path } : { url: signal.url },

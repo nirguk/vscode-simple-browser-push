@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.7
+
+- Fix/diagnose: restore-on-activation could silently no-show after a window
+  reload in remote windows — the debounced activation read races remote
+  filesystem readiness and failed without logging or retrying. Activation
+  now retries at 1 s/3 s/7 s and logs every activation outcome (folders,
+  mode, signal path, shown/no-show reason) to the Extension Host log.
+
+
 ## 0.5.6
 
 - Default activation philosophy flipped to state-based: `activationMode`

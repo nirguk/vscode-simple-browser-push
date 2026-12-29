@@ -18,7 +18,7 @@ const signalSegments = (signalPath) =>
 const logPushFailure = (err) =>
   console.error(`[simple-browser-push] push failed: ${err && err.message ? err.message : err}`);
 
-function createSignalIntake(vscode, { stateStore, onSignal }) {
+function createSignalIntake(vscode, { stateStore, onSignal, activationRetryDelaysMs }) {
   // Dedupe memory survives window reloads when the caller supplies a
   // persistent store (activate passes context.workspaceState). Without it,
   // a stale signal file would be re-shown on every activation.
@@ -77,7 +77,12 @@ function createSignalIntake(vscode, { stateStore, onSignal }) {
 
   async function showFromSignalFile(signalPath, reason) {
     const read = await readNewSignal(signalPath);
-    if (!read.signal) return { shown: false, reason: read.reason };
+    if (!read.signal) {
+      if (reason.startsWith('activation')) {
+        console.info(`[simple-browser-push] ${reason}: no show (${read.reason})`);
+      }
+      return { shown: false, reason: read.reason };
+    }
     let result;
     try {
       result = await onSignal(read.signal, reason);
@@ -86,6 +91,9 @@ function createSignalIntake(vscode, { stateStore, onSignal }) {
       throw err;
     }
     commitSignal(read.key);
+    if (reason.startsWith('activation')) {
+      console.info(`[simple-browser-push] ${reason}: shown (${read.signal.key})`);
+    }
     return result;
   }
 
@@ -111,11 +119,26 @@ function createSignalIntake(vscode, { stateStore, onSignal }) {
   //  - "show-once": the signal is an EVENT. Persisted dedupe means a signal
   //    already shown in a previous session never resurrects; a never-shown
   //    signal (written while the window was closed) still shows.
+  const activationDelays = activationRetryDelaysMs || [0, 1000, 3000, 7000];
+
   function prepareActivation(signalPath) {
-    if (readSettings(vscode).activationMode === 'restore') {
+    const mode = readSettings(vscode).activationMode;
+    if (mode === 'restore') {
       lastShownKey = '';
     }
+    console.info(
+      `[simple-browser-push] activation: folders=${(vscode.workspace.workspaceFolders || []).length} mode=${mode} signalPath=${signalPath}`
+    );
+    // The debounced schedule alone races remote-filesystem readiness after
+    // a reload (proven live: silent no-show). Retry reads at increasing
+    // delays; dedupe makes repeats harmless.
     schedule(signalPath, 'activation');
+    for (const delay of activationDelays) {
+      if (delay === 0) continue;
+      setTimeout(() => {
+        showFromSignalFile(signalPath, 'activation-retry').catch(logPushFailure);
+      }, delay);
+    }
   }
 
   // State management: remove the waiting signal file, if present. In

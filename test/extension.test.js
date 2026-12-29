@@ -417,3 +417,22 @@ test('ts-less signals dedupe on size+mtime: in-place edits re-show, repeats do n
   const edited = await bridge.showFromSignalFile(SIGNAL, 'edited');
   assert.equal(edited.shown, true, 'edited ts-less signal is a new push');
 });
+
+test('activation retries until the signal file is readable (remote-ready race)', async () => {
+  let reads = 0;
+  const vscode = fakeVscode('{"path":"digest.html","ts":9}');
+  vscode.workspace.fs.readFile = async () => {
+    reads++;
+    if (reads < 3) throw new Error('remote not ready');
+    return Buffer.from('{"path":"digest.html","ts":9}');
+  };
+  const bridge = createBridge(vscode, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
+    activationRetryDelaysMs: [5, 10],
+  });
+  bridge.prepareActivation(SIGNAL);
+  await new Promise((r) => setTimeout(r, 400)); // debounce 150ms + retries
+  assert.ok(reads >= 3, `expected retries, got ${reads} reads`);
+  assert.equal(vscode.panels.length, 1, 'late activation read still shows');
+});
