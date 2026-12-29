@@ -63,6 +63,7 @@ recommended). Two forms:
 | `ts` | no (recommended) | Dedupe identity with the target: the same `ts` + target never re-opens. Always use a fresh value per push (seconds or ms). Content/size/mtime are **not** in the key — editing a file in place under the same `ts` won't re-show (use *Show Last Pushed Preview*, or bump `ts`). Omitting `ts` dedupes on target + the signal file's size/mtime, so an in-place edit re-shows while an untouched signal still dedupes. |
 | `openMode` | no | Per-push override: `"new"` (own panel) or `"replace"` (reuse ours). Invalid values are ignored; the setting remains authority. |
 | `panelKey` | no | Address one specific panel this extension created earlier (the push navigates/reveals *that* panel — repush-to-front). `[A-Za-z0-9_-]{1,64}`; part of the dedupe identity. |
+| `endsAt` | no | Epoch-ms deadline for timed pages, owned by the agent's clock and preserved across repushes to the same panel. Invalid values ignored. |
 
 > **Security callout:** `path` signals are served loopback-only from inside
 > the workspace (see [Security notes](#security-notes)). `url` signals make

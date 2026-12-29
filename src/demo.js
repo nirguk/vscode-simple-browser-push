@@ -66,7 +66,7 @@ only exists in integrated terminals. This extension closes that gap with one tin
 timers do the repushing. The true version is driven from a terminal by an agent writing signals
 on a schedule: <code>demo/orchestrate.sh</code> in the repo (see README, “Driver demo”).</p>
 <p class="small"><b>Button 4 timeline:</b> three differently themed reports open at once, each with a live
-countdown in the page (Report 3: 3→0, Report 2: 6→0, Report 1: 9→0). The extension is the
+countdown in the page (Report 3: 6→0, Report 2: 12→0, Report 1: 15→0). The extension is the
 conductor: after 3 s it repushes <b>Report 2</b> to the front (fresh content, revealed), and after
 another 3 s it repushes <b>Report 1</b>. Panels are addressed by key, so the right one comes forward —
 and the tutorial panel you are reading is never touched.</p>
@@ -168,9 +168,9 @@ buttons to push this report again — in replace mode, or forced into a new pane
 // Timed demo reports for the orchestration sequence. Each page counts down
 // in live JavaScript; the extension (not the page) decides when to repush.
 const TIMED_REPORTS = [
-  { n: 1, seconds: 9, title: 'Report 1 — Harbor', accent: '#5b8cff', bg: '#0f1c38', note: 'The extension will repush me to the front at 6 s.' },
-  { n: 2, seconds: 6, title: 'Report 2 — Garden', accent: '#4ade80', bg: '#0f2a1e', note: 'The extension will repush me to the front at 3 s.' },
-  { n: 3, seconds: 3, title: 'Report 3 — Ember', accent: '#f5a742', bg: '#2e1a08', note: 'Shortest fuse: when I hit zero, Report 2 comes forward.' },
+  { n: 1, seconds: 15, title: 'Report 1 — Harbor', accent: '#5b8cff', bg: '#0f1c38', note: 'The extension will repush me to the front at 6 s.' },
+  { n: 2, seconds: 12, title: 'Report 2 — Garden', accent: '#4ade80', bg: '#0f2a1e', note: 'The extension will repush me to the front at 3 s.' },
+  { n: 3, seconds: 6, title: 'Report 3 — Ember', accent: '#f5a742', bg: '#2e1a08', note: 'Shortest fuse: when I hit zero, Report 2 comes forward.' },
 ];
 
 function buildTimedReportHtml({ n, seconds, title, accent, bg, note }) {
@@ -204,7 +204,7 @@ function buildTimedReportHtml({ n, seconds, title, accent, bg, note }) {
   function render() {
     const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
     el.textContent = left;
-    bar.style.width = (left / total * 100) + '%';
+    bar.style.width = Math.min(100, left / total * 100) + '%';
     if (left <= 0) {
       status.innerHTML = '<span class="done">0 — reached zero. The conductor has the next cue.</span>';
     }

@@ -44,7 +44,11 @@ function createBridge(vscode, deps = {}) {
     const timed = target.path && TIMED_REPORTS.find((r) => target.path === `demo/report${r.n}.html`);
     if (timed) {
       const key = opts.panelKey || target.path;
-      if (!deadlines.has(key)) deadlines.set(key, Date.now() + timed.seconds * 1000);
+      if (opts.endsAt) {
+        deadlines.set(key, opts.endsAt); // agent-owned schedule wins
+      } else if (!deadlines.has(key)) {
+        deadlines.set(key, Date.now() + timed.seconds * 1000);
+      }
       url += `?endsAt=${deadlines.get(key)}`;
     }
 
@@ -87,7 +91,7 @@ function createBridge(vscode, deps = {}) {
         signal.path ? { path: signal.path } : { url: signal.url },
         signal.title,
         reason,
-        { forceMode: signal.openMode, panelKey: signal.panelKey }
+        { forceMode: signal.openMode, panelKey: signal.panelKey, endsAt: signal.endsAt }
       ),
   });
 

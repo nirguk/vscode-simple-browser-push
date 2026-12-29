@@ -10,6 +10,10 @@
 //
 //   { "url": "https://example.com/page.html", ... }   // legacy: opened as-is
 //
+// Either form may carry "endsAt": <epoch ms> to pin a timed page's
+// deadline from the agent's clock (used by the demo driver; preserved
+// across repushes to the same panel).
+//
 // Either form may carry "openMode": "new" | "replace" as a per-push
 // override of the setting, and "panelKey": "<id>" to address one specific
 // panel this extension created earlier (repush-to-front). Anything
@@ -20,6 +24,12 @@
 // the next write will be parsed afresh.
 
 'use strict';
+
+function parseEndsAt(data) {
+  return typeof data.endsAt === 'number' && Number.isFinite(data.endsAt) && data.endsAt > 0
+    ? Math.floor(data.endsAt)
+    : undefined;
+}
 
 function parsePanelKey(data) {
   return typeof data.panelKey === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(data.panelKey)
@@ -57,6 +67,7 @@ function parseSignal(text) {
       // unrecognized is dropped — settings remain the authority.
       openMode: parseOpenMode(data),
       panelKey: parsePanelKey(data),
+      endsAt: parseEndsAt(data),
       // Dedupe identity: the same write must not re-open the browser tab.
       key: `${data.ts ?? ''}|path:${relPath}${parsePanelKey(data) ? `|key:${parsePanelKey(data)}` : ''}`,
     };
@@ -79,6 +90,7 @@ function parseSignal(text) {
     title: title || parsed.pathname,
     openMode: parseOpenMode(data),
     panelKey: parsePanelKey(data),
+    endsAt: parseEndsAt(data),
     key: `${data.ts ?? ''}|${data.url}${parsePanelKey(data) ? `|key:${parsePanelKey(data)}` : ''}`,
   };
 }

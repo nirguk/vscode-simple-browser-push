@@ -21,8 +21,8 @@ test('example report is a presentational page at the demo path', () => {
 
 const { buildTimedReportHtml, TIMED_REPORTS } = require('../src/demo');
 
-test('timed reports carry 9/6/3 live countdowns and distinct themes', () => {
-  assert.deepEqual(TIMED_REPORTS.map((r) => r.seconds), [9, 6, 3]);
+test('timed reports carry 15/12/6 live countdowns and distinct themes', () => {
+  assert.deepEqual(TIMED_REPORTS.map((r) => r.seconds), [15, 12, 6]);
   const htmls = TIMED_REPORTS.map(buildTimedReportHtml);
   assert.equal(new Set(htmls).size, 3, 'differently themed');
   TIMED_REPORTS.forEach((r, i) => {

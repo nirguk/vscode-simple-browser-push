@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.1
+
+- Agent-owned deadlines: signals may carry `endsAt` (epoch ms), which
+  pins a timed page's countdown from the agent's clock across repushes —
+  poll latency can no longer drift the choreography. Demo loads retuned
+  to 15/12/6 s; the driver script computes deadlines from its start time
+  (live feedback: Report 1 previously had ~1 s left when repushed).
+
+
 ## 0.6.0
 
 - Signals may carry `"panelKey"`: address one specific panel this

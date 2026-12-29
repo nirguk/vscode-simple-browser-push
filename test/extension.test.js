@@ -302,8 +302,8 @@ test('timed reports get a fixed deadline; repush preserves it (no restart)', asy
   });
   await bridge.showTarget({ path: 'demo/report2.html' }, 'Report 2', 'demo', { forceMode: 'new', panelKey: 'demo2' });
   const first = vscode.panels[0].webview.html.match(/endsAt=(\d+)/)[1];
-  const expected = Date.now() + 6000;
-  assert.ok(Math.abs(Number(first) - expected) < 2000, 'deadline ≈ now + 6s');
+  const expected = Date.now() + 12000;
+  assert.ok(Math.abs(Number(first) - expected) < 2000, 'deadline ≈ now + 12s');
   await bridge.showTarget({ path: 'demo/report2.html' }, 'Report 2', 'demo-repush', { panelKey: 'demo2' });
   const second = vscode.panels[0].webview.html.match(/endsAt=(\d+)/)[1];
   assert.equal(second, first, 'repush must not restart the countdown');
@@ -456,4 +456,15 @@ test('a signal with panelKey repushes exactly that panel to the front', async ()
   assert.equal(vscode.panels.length, 2, 'repush reuses the keyed panel, no duplicate');
   assert.deepEqual(vscode.panels[0].revealedWith, [undefined, false], 'Report 1 brought to front');
   assert.equal(vscode.panels[1].revealedWith, undefined, 'Report 2 untouched');
+});
+
+test('a signal endsAt pins the timed deadline from the agent clock', async () => {
+  const fixed = 1798547900000;
+  const vscode = fakeVscode(`{"path":"demo/report1.html","panelKey":"demo1","endsAt":${fixed},"ts":1}`);
+  const bridge = createBridge(vscode, {
+    startServer: async () => ({ baseUrl: 'http://127.0.0.1:54321' }),
+    nextNonce: () => 'n',
+  });
+  await bridge.showFromSignalFile(SIGNAL, 'agent-timed');
+  assert.ok(vscode.panels[0].webview.html.includes(`endsAt=${fixed}`), 'agent deadline used verbatim');
 });
