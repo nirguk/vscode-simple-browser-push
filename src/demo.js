@@ -24,31 +24,40 @@ function buildTutorialHtml(nonce) {
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'">
 <style>
-  body { margin: 0; font-family: system-ui, sans-serif; background: #101623; color: #eef2f8; padding: 34px 30px 48px; }
-  h1 { font-size: 34px; margin: 6px 0 6px; }
-  h2 { font-size: 20px; margin: 34px 0 10px; color: #ffd479; }
-  p, li { font-size: 16px; line-height: 1.55; color: #c3d2e8; max-width: 760px; }
-  code { background: #1c2942; color: #ffd479; padding: 2px 7px; border-radius: 6px; font-size: 14px; }
-  pre { background: #0a0f1c; border: 1px solid #26355a; border-radius: 10px; padding: 16px; overflow-x: auto; color: #a8e6b0; font-size: 14px; max-width: 760px; }
+  /* Champion-pub tokens (via the credit_card_watch digest): warm
+     off-white bare page, white cards with a teal left rule lifting off
+     it, dark header band with gold underline. "Report Sans" is used
+     when present (bundled by report pages that embed it); system-ui is
+     the fallback here, where webview CSP allows no font loading. */
+  body { margin: 0; font-family: "Report Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; background: #F2EFE9; color: #2B3A3C; padding: 0 30px 48px; line-height: 1.65; }
+  .band { background: #132A2E; border-bottom: 6px solid #FFB400; margin: 0 -30px 26px; padding: 34px 30px 24px; }
+  .band h1 { font-size: 32px; color: #fff; margin: 0; }
+  .band-sub { color: rgba(255,255,255,.65); font-size: 16px; margin: 6px 0 0; max-width: 760px; }
+  h2 { font-size: 18px; margin: 34px 0 10px; color: #132A2E; text-transform: uppercase; letter-spacing: .07em; border-bottom: 2px solid #0E7C86; padding-bottom: 6px; max-width: 760px; }
+  p, li { font-size: 16px; line-height: 1.55; color: #2B3A3C; max-width: 760px; }
+  a { color: #0E7C86; }
+  code { background: #E7F0F0; color: #0E7C86; padding: 2px 7px; border-radius: 6px; font-size: 14px; }
+  pre { background: #132A2E; border-left: 6px solid #0E7C86; border-radius: 12px; padding: 16px; overflow-x: auto; color: #E6F2F3; font-size: 14px; max-width: 760px; }
   .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
-  button { background: #2456c8; color: #fff; border: 1px solid #4a7ef0; border-radius: 8px; padding: 10px 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
-  button:hover { background: #2f66e8; }
-  button.ghost { background: #1c2942; border-color: #405a8f; }
-  .card { background: #16223c; border: 1px solid #26355a; border-radius: 12px; padding: 16px 20px; margin: 12px 0; max-width: 760px; }
-  .card b { color: #fff; }
-  .small { font-size: 14px; color: #8fa6c9; }
+  button { background: #0E7C86; color: #fff; border: 1px solid #0E7C86; border-radius: 8px; padding: 10px 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  button:hover { background: #0A5E66; border-color: #0A5E66; }
+  button.ghost { background: #fff; color: #132A2E; border-color: #0E7C86; }
+  button.ghost:hover { background: #E7F0F0; }
+  .card { background: #fff; border-left: 6px solid #0E7C86; border-radius: 12px; box-shadow: 0 2px 10px rgba(19,42,46,.08); color: #2B3A3C; padding: 16px 20px; margin: 12px 0; max-width: 760px; }
+  .card b { color: #132A2E; }
+  .small { font-size: 14px; color: #5F7276; }
 </style>
 </head>
 <body>
+<div class="band"><h1>Simple Browser Push — demo &amp; tutorial</h1><p class="band-sub">Zero-touch previews in VS Code, styled with the champion-pub report tokens.</p></div>
 <svg width="100%" height="64" viewBox="0 0 720 64" role="img" aria-label="Signal to panel diagram">
-  <rect x="2" y="10" width="170" height="44" rx="10" fill="#1c2942"/><text x="87" y="38" text-anchor="middle" font-size="15" fill="#ffd479" font-family="system-ui">agent writes JSON</text>
-  <path d="M180 32 L250 32" stroke="#4a7ef0" stroke-width="3"/><path d="M242 24 L258 32 L242 40" stroke="#4a7ef0" stroke-width="3" fill="none"/>
-  <rect x="262" y="10" width="170" height="44" rx="10" fill="#2456c8"/><text x="347" y="38" text-anchor="middle" font-size="15" fill="#fff" font-family="system-ui">extension polls + serves</text>
-  <path d="M440 32 L510 32" stroke="#4a7ef0" stroke-width="3"/><path d="M502 24 L518 32 L502 40" stroke="#4a7ef0" stroke-width="3" fill="none"/>
-  <rect x="522" y="10" width="196" height="44" rx="10" fill="#14532d"/><text x="620" y="38" text-anchor="middle" font-size="15" fill="#bbf7d0" font-family="system-ui">page opens — zero touch</text>
+  <rect x="2" y="10" width="170" height="44" rx="10" fill="#fff" stroke="#0E7C86" stroke-width="2"/><text x="87" y="38" text-anchor="middle" font-size="15" fill="#132A2E" font-family="system-ui">agent writes JSON</text>
+  <path d="M180 32 L250 32" stroke="#0E7C86" stroke-width="3"/><path d="M242 24 L258 32 L242 40" stroke="#0E7C86" stroke-width="3" fill="none"/>
+  <rect x="262" y="10" width="170" height="44" rx="10" fill="#0E7C86"/><text x="347" y="38" text-anchor="middle" font-size="13" fill="#fff" font-family="system-ui">extension polls + serves</text>
+  <path d="M440 32 L510 32" stroke="#0E7C86" stroke-width="3"/><path d="M502 24 L518 32 L502 40" stroke="#0E7C86" stroke-width="3" fill="none"/>
+  <rect x="522" y="10" width="196" height="44" rx="10" fill="#132A2E"/><text x="620" y="38" text-anchor="middle" font-size="13" fill="#FFB400" font-family="system-ui">page opens — zero touch</text>
 </svg>
 
-<h1>Simple Browser Push — demo &amp; tutorial</h1>
 <p>An agent that runs <em>outside</em> VS Code (over ssh, in a container, as a script) cannot
 ask VS Code to show anything: commands are not terminal-addressable and the <code>code</code> CLI
 only exists in integrated terminals. This extension closes that gap with one tiny file.</p>
@@ -151,21 +160,22 @@ is the trust boundary: anything that can write your workspace can ask for a prev
 function buildExampleReportHtml() {
   const bars = [42, 63, 55, 78, 91, 84, 100];
   const rects = bars.map((h, i) =>
-    `<rect x="${30 + i * 52}" y="${150 - h}" width="34" height="${h}" rx="5" fill="${i === bars.length - 1 ? '#4ade80' : '#5b8cff'}"><title>${h}%</title></rect>`
+    `<rect x="${30 + i * 52}" y="${150 - h}" width="34" height="${h}" rx="5" fill="${i === bars.length - 1 ? '#FFB400' : '#0E7C86'}"><title>${h}%</title></rect>`
   ).join('');
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Example report</title>
 <style>
-  body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; padding: 40px; }
-  h1 { font-size: 32px; margin: 0 0 6px; } .sub { color: #94a3b8; margin-bottom: 28px; }
-  table { border-collapse: collapse; margin: 20px 0; } th, td { border: 1px solid #334155; padding: 9px 16px; text-align: left; }
-  th { background: #1e293b; } .ok { color: #4ade80; font-weight: 700; }
-  .note { background: #16223c; border: 1px solid #26355a; border-radius: 10px; padding: 14px 18px; max-width: 680px; color: #c3d2e8; }
+  body { margin: 0; font-family: "Report Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; background: #F2EFE9; color: #2B3A3C; padding: 40px; line-height: 1.65; }
+  h1 { font-size: 32px; color: #fff; background: #132A2E; border-bottom: 6px solid #FFB400; margin: -40px -40px 18px; padding: 34px 40px 24px; } .sub { color: #5F7276; margin-bottom: 28px; max-width: 760px; }
+  code { background: #E7F0F0; color: #0E7C86; padding: 2px 7px; border-radius: 6px; font-size: 14px; }
+  table { border-collapse: collapse; margin: 20px 0; background: #fff; border-left: 6px solid #0E7C86; border-radius: 12px; box-shadow: 0 2px 10px rgba(19,42,46,.08); overflow: hidden; } th, td { border: 1px solid #E2E7E8; padding: 9px 16px; text-align: left; }
+  th { background: #132A2E; color: #fff; } .ok { color: #0E7C86; font-weight: 700; }
+  .note { background: #fff; border-left: 6px solid #0E7C86; border-radius: 12px; box-shadow: 0 2px 10px rgba(19,42,46,.08); padding: 14px 18px; max-width: 680px; color: #5F7276; }
 </style></head><body>
 <h1>Example report</h1>
 <div class="sub">Pushed by a signal: <code>demo/report.html</code> — this file ships inside the extension, so the demo works in any workspace.</div>
 <svg width="430" height="170" viewBox="0 0 430 170" role="img" aria-label="Bar chart of weekly coverage">
-  <line x1="20" y1="150" x2="410" y2="150" stroke="#475569" stroke-width="2"/>
+  <line x1="20" y1="150" x2="410" y2="150" stroke="#5F7276" stroke-width="2"/>
   ${rects}
 </svg>
 <table><tr><th>Check</th><th>Result</th></tr>

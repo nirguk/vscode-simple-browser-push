@@ -31,11 +31,14 @@ function buildPanelHtml({ url, title, nonce, path: relPath = null, key = null, k
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src http: https:; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'">
 <style>
-  html, body { margin: 0; height: 100%; display: flex; flex-direction: column; background: #1e1e1e; }
-  header { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font: 13px system-ui, sans-serif; color: #ddd; border-bottom: 1px solid #333; }
+  /* Chrome tokens borrowed from the credit_card_watch digest style
+     (champion-pub): dark header band, gold underline, teal accents on a
+     warm off-white page so framed white content lifts off the chrome. */
+  html, body { margin: 0; height: 100%; display: flex; flex-direction: column; background: #F2EFE9; }
+  header { display: flex; align-items: center; gap: 8px; padding: 7px 10px; font: 13px "Report Sans", system-ui, sans-serif; background: #132A2E; color: #fff; border-bottom: 6px solid #FFB400; }
   header .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  button { background: #2d2d2d; color: #ddd; border: 1px solid #444; border-radius: 4px; padding: 3px 9px; cursor: pointer; }
-  button:hover { background: #3a3a3a; }
+  button { background: #24454C; color: #fff; border: 1px solid #3D6B73; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  button:hover { background: #0E7C86; border-color: #0E7C86; }
   iframe { flex: 1; width: 100%; border: 0; background: #fff; }
 </style>
 </head>

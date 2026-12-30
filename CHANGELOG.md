@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Demo, tutorial and panel chrome restyled with the champion-pub report
+  tokens (via the credit_card_watch digest): warm off-white `#F2EFE9`
+  page, white cards with a 6px teal `#0E7C86` left rule, dark `#132A2E`
+  header band with a 6px gold `#FFB400` underline, ink `#2B3A3C` /
+  muted `#5F7276` text, and the "Report Sans" font stack with system
+  fallbacks. The three timed demo reports keep their distinct themes.
+
+
 ## 1.0.0
 
 - First public release (supersedes the unpublished 0.7.4 cut).
